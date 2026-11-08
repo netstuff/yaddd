@@ -12,3 +12,18 @@ when = { dependency = "yaddd-pydantic", specifier = ">=0.1" }
 layer = "domain"
 kind = "guidance"
 doc = "rules/domain.md"
+
+[rules.PYDANTIC_FIELD_DESCRIPTION_APPLICATION]
+layer = "application"
+kind = "guidance"
+doc = "rules/application.md"
+
+[rules.PYDANTIC_FIELD_DESCRIPTION_INFRASTRUCTURE]
+layer = "infrastructure"
+kind = "guidance"
+doc = "rules/infrastructure.md"
+
+[rules.PYDANTIC_FIELD_DESCRIPTION_PRESENTATION]
+layer = "presentation"
+kind = "guidance"
+doc = "rules/presentation.md"
