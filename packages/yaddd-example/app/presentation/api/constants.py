@@ -5,7 +5,9 @@ __all__ = [
     "ApiSummary",
     "ApiTag",
     "ApiTitle",
+    "ErrorFieldDescription",
     "ErrorPayloadKey",
+    "HealthFieldDescription",
     "OrderFieldDescription",
     "OrderPathParam",
     "UvicornTarget",
@@ -15,7 +17,29 @@ __all__ = [
 class OrderFieldDescription:
     """Human-readable descriptions of order fields."""
 
+    ORDER_ID = "Order identifier"
+    REFERENCE = "Business reference of the order"
     TOTAL = "Amount in minor currency units"
+    CARD_TOKEN = "Tokenised payment card; omit to pay later"
+    STATUS = "Current lifecycle status of the order"
+
+
+class HealthFieldDescription:
+    """Human-readable descriptions of health report fields."""
+
+    STATUS = "Aggregated status of every dependency check"
+    READY = "Whether the process is ready to serve traffic"
+    CHECKS = "Outcome of each dependency check"
+    CHECK_NAME = "Name of the checked dependency"
+    CHECK_STATUS = "Outcome of this dependency check"
+    CHECK_DETAIL = "Diagnostic detail when the check is not healthy"
+
+
+class ErrorFieldDescription:
+    """Human-readable descriptions of error body fields."""
+
+    CODE = "Machine-readable error code"
+    MESSAGE = "Human-readable error message"
 
 
 class ApiTag:

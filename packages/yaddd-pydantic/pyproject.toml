@@ -22,7 +22,7 @@ dependencies = [
     "yaddd>=0.5",
     "pydantic>=2.10",
 ]
-version = "0.2.0"
+version = "0.2.1"
 readme = 'README.md'
 
 [project.urls]

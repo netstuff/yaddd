@@ -10,7 +10,7 @@ from functools import lru_cache
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from app.infrastructure.config.constants import AppEnv, ConfigDefaults, EnvFile, EnvPrefix
+from app.infrastructure.config.constants import AppEnv, ConfigDefaults, ConfigDescription, EnvFile, EnvPrefix
 from app.shared.constants import Encoding
 
 
@@ -27,24 +27,30 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    app_name: str = ConfigDefaults.APP_NAME
-    app_env: AppEnv = ConfigDefaults.APP_ENV
-    log_level: str = ConfigDefaults.LOG_LEVEL
+    app_name: str = Field(default=ConfigDefaults.APP_NAME, description=ConfigDescription.APP_NAME)
+    app_env: AppEnv = Field(default=ConfigDefaults.APP_ENV, description=ConfigDescription.APP_ENV)
+    log_level: str = Field(default=ConfigDefaults.LOG_LEVEL, description=ConfigDescription.LOG_LEVEL)
 
-    api_host: str = ConfigDefaults.API_HOST
-    api_port: int = ConfigDefaults.API_PORT
-    api_workers: int = ConfigDefaults.API_WORKERS
+    api_host: str = Field(default=ConfigDefaults.API_HOST, description=ConfigDescription.API_HOST)
+    api_port: int = Field(default=ConfigDefaults.API_PORT, description=ConfigDescription.API_PORT)
+    api_workers: int = Field(default=ConfigDefaults.API_WORKERS, description=ConfigDescription.API_WORKERS)
 
-    worker_host: str = ConfigDefaults.WORKER_HOST
-    worker_port: int = ConfigDefaults.WORKER_PORT
+    worker_host: str = Field(default=ConfigDefaults.WORKER_HOST, description=ConfigDescription.WORKER_HOST)
+    worker_port: int = Field(default=ConfigDefaults.WORKER_PORT, description=ConfigDescription.WORKER_PORT)
 
-    database_url: str = ConfigDefaults.DATABASE_URL
-    db_echo: bool = ConfigDefaults.DB_ECHO
+    database_url: str = Field(default=ConfigDefaults.DATABASE_URL, description=ConfigDescription.DATABASE_URL)
+    db_echo: bool = Field(default=ConfigDefaults.DB_ECHO, description=ConfigDescription.DB_ECHO)
 
-    broker_url: str = ConfigDefaults.BROKER_URL
-    broker_events_channel: str = ConfigDefaults.BROKER_EVENTS_CHANNEL
+    broker_url: str = Field(default=ConfigDefaults.BROKER_URL, description=ConfigDescription.BROKER_URL)
+    broker_events_channel: str = Field(
+        default=ConfigDefaults.BROKER_EVENTS_CHANNEL, description=ConfigDescription.BROKER_EVENTS_CHANNEL
+    )
 
-    probe_timeout: float = Field(default=ConfigDefaults.PROBE_TIMEOUT, gt=0)
+    probe_timeout: float = Field(
+        default=ConfigDefaults.PROBE_TIMEOUT,
+        gt=0,
+        description=ConfigDescription.PROBE_TIMEOUT,
+    )
 
 
 @lru_cache(maxsize=1)

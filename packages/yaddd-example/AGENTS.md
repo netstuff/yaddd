@@ -65,9 +65,9 @@ files under a layer, read that layer's files. They are **additive**: they add
 constraints and never relax core rules. On conflict, core wins.
 
 - **domain**: `.agents/rules/base/domain.md`, `.agents/rules/extensions/yaddd-pydantic/domain.md`, `.agents/rules/local/domain.md`
-- **application**: `.agents/rules/base/application.md`
-- **infrastructure**: `.agents/rules/base/infrastructure.md`, `.agents/rules/extensions/yaddd-sqlalchemy/infrastructure.md`, `.agents/rules/local/infrastructure.md`
-- **presentation**: `.agents/rules/base/presentation.md`, `.agents/rules/local/presentation.md`
+- **application**: `.agents/rules/base/application.md`, `.agents/rules/extensions/yaddd-pydantic/application.md`
+- **infrastructure**: `.agents/rules/base/infrastructure.md`, `.agents/rules/extensions/yaddd-pydantic/infrastructure.md`, `.agents/rules/extensions/yaddd-sqlalchemy/infrastructure.md`, `.agents/rules/local/infrastructure.md`
+- **presentation**: `.agents/rules/base/presentation.md`, `.agents/rules/extensions/yaddd-pydantic/presentation.md`, `.agents/rules/local/presentation.md`
 - **testing**: `.agents/rules/base/testing.md`, `.agents/rules/local/testing.md`
 - **tooling**: `.agents/rules/base/tooling.md`, `.agents/rules/local/tooling.md`
 

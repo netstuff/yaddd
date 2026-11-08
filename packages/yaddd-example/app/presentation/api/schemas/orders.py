@@ -9,34 +9,28 @@ no card token ever leaves the process through this router.
 from pydantic import BaseModel, Field
 
 from app.application.dto import OrderDTO
-from app.application.health import HealthReport, ProbeStatus
 from app.domain.orders.value_objects import CardToken, Money, OrderReference
 from app.presentation.api.constants import OrderFieldDescription
 
 
-__all__ = [
-    "ErrorResponse",
-    "HealthResponse",
-    "OrderResponse",
-    "PlaceOrderRequest",
-]
+__all__ = ["OrderResponse", "PlaceOrderRequest"]
 
 
 class PlaceOrderRequest(BaseModel):
     """Payload of ``POST /orders``."""
 
-    reference: OrderReference
+    reference: OrderReference = Field(description=OrderFieldDescription.REFERENCE)
     total: Money = Field(description=OrderFieldDescription.TOTAL)
-    card_token: CardToken | None = None
+    card_token: CardToken | None = Field(default=None, description=OrderFieldDescription.CARD_TOKEN)
 
 
 class OrderResponse(BaseModel):
     """Current state of an order as served over HTTP."""
 
-    order_id: str
-    reference: str
+    order_id: str = Field(description=OrderFieldDescription.ORDER_ID)
+    reference: str = Field(description=OrderFieldDescription.REFERENCE)
     total: int = Field(description=OrderFieldDescription.TOTAL)
-    status: str
+    status: str = Field(description=OrderFieldDescription.STATUS)
 
     @classmethod
     def from_dto(cls, dto: OrderDTO) -> "OrderResponse":
@@ -47,34 +41,3 @@ class OrderResponse(BaseModel):
             total=dto.total,
             status=dto.status,
         )
-
-
-class HealthResponse(BaseModel):
-    """Rendered health report."""
-
-    status: ProbeStatus
-    ready: bool
-    checks: list["HealthCheckResponse"]
-
-    @classmethod
-    def from_report(cls, report: HealthReport) -> "HealthResponse":
-        """Render an aggregated report as a response body."""
-        checks = [
-            HealthCheckResponse(name=check.name, status=check.status, detail=check.detail) for check in report.checks
-        ]
-        return cls(status=report.status, ready=report.ready, checks=checks)
-
-
-class HealthCheckResponse(BaseModel):
-    """Outcome of a single dependency check."""
-
-    name: str
-    status: ProbeStatus
-    detail: str | None = None
-
-
-class ErrorResponse(BaseModel):
-    """Uniform error body for every handler of this API."""
-
-    code: str
-    message: str

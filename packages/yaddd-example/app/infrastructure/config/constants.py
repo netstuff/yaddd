@@ -3,7 +3,7 @@
 from enum import StrEnum
 
 
-__all__ = ["AppEnv", "ConfigDefaults", "EnvFile", "EnvPrefix", "ProcessSuffix"]
+__all__ = ["AppEnv", "ConfigDefaults", "ConfigDescription", "EnvFile", "EnvPrefix", "ProcessSuffix"]
 
 
 class AppEnv(StrEnum):
@@ -31,6 +31,24 @@ class ConfigDefaults:
     BROKER_URL = "redis://localhost:6379/0"
     BROKER_EVENTS_CHANNEL = "domain-events"
     PROBE_TIMEOUT = 2.0
+
+
+class ConfigDescription:
+    """Descriptions of :class:`~app.infrastructure.config.settings.Settings` fields."""
+
+    APP_NAME = "Application name used in logs and API metadata"
+    APP_ENV = "Deployment environment"
+    LOG_LEVEL = "Minimum log level"
+    API_HOST = "Interface the HTTP API binds to"
+    API_PORT = "Port the HTTP API listens on"
+    API_WORKERS = "Number of HTTP API worker processes"
+    WORKER_HOST = "Interface the worker health endpoint binds to"
+    WORKER_PORT = "Port the worker health endpoint listens on"
+    DATABASE_URL = "SQLAlchemy database URL"
+    DB_ECHO = "Log every SQL statement"
+    BROKER_URL = "Message broker URL"
+    BROKER_EVENTS_CHANNEL = "Broker channel domain events are published to"
+    PROBE_TIMEOUT = "Timeout of a single health probe, in seconds"
 
 
 class EnvPrefix:

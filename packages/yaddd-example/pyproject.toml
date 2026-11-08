@@ -4,7 +4,7 @@
 
 [project]
 name = "yaddd-example"
-version = "0.3.0"
+version = "0.3.1"
 description = "Web application skeleton built on yaddd, yaddd-sqlalchemy and yaddd-pydantic."
 readme = "README.md"
 requires-python = ">=3.12"

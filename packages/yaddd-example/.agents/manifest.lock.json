@@ -10,10 +10,13 @@
     ".agents/rules/base/presentation.md": "9c64916961e9ff8f1a92109577e6aa351863dfd21c9c28db3758293c37835c8b",
     ".agents/rules/base/testing.md": "18c8106822ec712bfa39c34b0bee49f6bc0dbfdaecd77f94d9b861341c9c27ad",
     ".agents/rules/base/tooling.md": "7e493abf282f01a7669ac0060a9a0d4c4f707dbcfba4184d50887a9d5a47c702",
-    ".agents/rules/extensions/yaddd-pydantic/domain.md": "d424a7fc4dae383b0de176028d9f3b00a8a88862236a27d881bc9d4ad11ae15f",
+    ".agents/rules/extensions/yaddd-pydantic/application.md": "2f9480df7917f6969f490af13d7ae537a03437e3701fe274fa48072194baa8b1",
+    ".agents/rules/extensions/yaddd-pydantic/domain.md": "707a6a8e1ab13c0281fe3c50a1ef7423adc00660fd23c0e39820aa05c729f13a",
+    ".agents/rules/extensions/yaddd-pydantic/infrastructure.md": "1056ca32309be0c93e2091148718501ac5e0c3dc299b830333a9d4e02840f741",
+    ".agents/rules/extensions/yaddd-pydantic/presentation.md": "33f0aafd2dbc52268ec102fbca19ec90ca1fa8681e737115c03b0865cc66b275",
     ".agents/rules/extensions/yaddd-sqlalchemy/infrastructure.md": "ff47d7eb7ef5894b2a14ddc33c0aee8562feef2b865f98ec8b1725483cd5b3b8",
     ".yaddd/layers.json": "a5f14ce1733b7bd6727c9c52a917b996e97fd529623c4f98dfb162188c99bad1",
-    "AGENTS.md": "cc4d42595a4cdb8145d26e4aa08ea3326157ed1d2a76fee1f15c35d71d149d21"
+    "AGENTS.md": "30fc73c190bfbd6c11311096ec80270321dcb6778ca8d338dfb5696be0153a93"
   },
   "packs": [
     {
@@ -22,9 +25,9 @@
       "version": "0.1.0"
     },
     {
-      "manifest_sha256": "21b4edb74f985d03ac1b2cd1f31a45129193800e15cc385717fb7b2916ac4444",
+      "manifest_sha256": "cfc41433e771d9338534eef1d16d6759b4d1e0945e7caac56ceb9f33ca154c6a",
       "name": "yaddd-pydantic",
-      "version": "0.2.0"
+      "version": "0.2.1"
     },
     {
       "manifest_sha256": "2456aa31cb6c4dcb58866b0bf851d268ccb396336b05dac46ca08448f3929926",

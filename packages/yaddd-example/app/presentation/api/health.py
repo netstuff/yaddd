@@ -14,7 +14,7 @@ from fastapi import APIRouter, Response, status
 
 from app.application.health import HealthProbe
 from app.presentation.api.constants import ApiPath, ApiSummary, ApiTag
-from app.presentation.api.schemas import HealthResponse
+from app.presentation.api.schemas.health import HealthResponse
 
 
 __all__ = ["build_health_router"]

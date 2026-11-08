@@ -15,7 +15,7 @@ from yaddd import Command, CommandBus
 from app.application.commands import MarkOrderPaid, PlaceOrder
 from app.application.dto import OrderDTO
 from app.presentation.api.constants import ApiPath, ApiSummary, ApiTag, OrderPathParam
-from app.presentation.api.schemas import OrderResponse, PlaceOrderRequest
+from app.presentation.api.schemas.orders import OrderResponse, PlaceOrderRequest
 
 
 __all__ = ["build_orders_router"]
