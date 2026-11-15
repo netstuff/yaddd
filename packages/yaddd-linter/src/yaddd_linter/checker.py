@@ -173,7 +173,15 @@ def _snake_case(name: str) -> str:
 
 
 class LayerIsolationChecker(Rule):
-    """Ensure dependency direction between architectural layers."""
+    """Ensure dependency direction between architectural layers.
+
+    TODO(import-linter): YDDD003/YDDD004 run on import-linter contracts by
+    default (``import_contracts``). This checker remains only as the fallback for
+    files outside the import graph (stdin buffers, modules without
+    ``__init__.py``), for ``--engine ast`` (deprecated in 0.3.0) and for the LSP server,
+    and as the owner of YDDD005. Remove the layer part once the LSP server runs
+    on contracts — planned for 0.4.0.
+    """
 
     def __init__(self, layers: Mapping[str, LayerPolicy] | None = None) -> None:
         self._layers = layers or {}

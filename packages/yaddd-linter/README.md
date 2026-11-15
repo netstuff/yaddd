@@ -7,9 +7,10 @@ DDD-aware static analysis for [yaddd](https://github.com/netstuff/yaddd) project
 - **YDDD001** — Direct mutation of an aggregate/entity field outside aggregate methods.
 - **YDDD002** — Mutating call on an aggregate attribute outside aggregate methods.
 - **YDDD003** — Layer isolation violation between core layers (e.g. domain imports application).
-- **YDDD004** — Domain layer imports a third-party module (domain must depend only on
-  stdlib, `yaddd` itself, and the pydantic serialization stack behind `PydanticVO`,
-  which is documented as a domain base class).
+- **YDDD004** — A layer imports a third-party module outside its allowlist. By default
+  only the domain layer is restricted (to stdlib, `yaddd` itself, and the pydantic
+  serialization stack behind `PydanticVO`, which is documented as a domain base class);
+  `.yaddd/layers.json` can set an allowlist for any layer.
 - **YDDD005** — A yaddd plugin imports another yaddd plugin (e.g. `yaddd_sqlalchemy` imports `yaddd_pydantic`).
 - **YDDD006** — A class in `domain/<slice>/aggregates/` does not inherit from `AggregateRoot`/`Entity`
   (a bare dataclass skips invariant checks, identity equality and the event stream).
@@ -57,8 +58,43 @@ Options:
   --ignore CODES         Comma-separated rule codes to disable.
   --config PATH          Path to pyproject.toml with [tool.yaddd-linter].
   --layers-config PATH   Path to .yaddd/layers.json with per-layer import policies.
+  --engine {ast,import-linter}
+                         Backend for YDDD003/YDDD004 (default: import-linter;
+                         'ast' is deprecated).
+  --indirect-imports     Also report indirect import chains between layers.
+  --print-importlinter-config
+                         Print the layer rules as [tool.importlinter] and exit.
   --version              Show version and exit.
 ```
+
+## Layer import rules and import-linter
+
+YDDD003 and YDDD004 are checked with [import-linter](https://import-linter.readthedocs.io/):
+the layer policy (built-in defaults or `.yaddd/layers.json`) is turned into
+import-linter contracts and run on the project's import graph.
+
+- `forbidden` contracts enforce which layers a layer may import (YDDD003);
+- a custom `yaddd_third_party` contract enforces the per-layer third-party
+  allowlist (YDDD004) — import-linter itself only supports deny-lists.
+
+Files the import graph cannot see — sources read from stdin and modules outside
+a regular package (no `__init__.py`) — fall back to the built-in AST checker,
+so every file keeps the rules.
+
+Only direct imports are reported by default. `--indirect-imports` also reports
+import chains (`domain -> shared -> infrastructure`); note that a composition
+root importing every layer makes such chains expected.
+
+Export the same rules for plain `lint-imports`:
+
+```bash
+yaddd-linter --print-importlinter-config app tests >> pyproject.toml
+lint-imports
+```
+
+> **Deprecated:** `--engine ast` restores the previous AST-only layer checks.
+> It is deprecated since 0.3.0 and planned for removal in 0.4.0. The LSP server still uses the AST
+> checker until it is migrated.
 
 ## Configuration
 
