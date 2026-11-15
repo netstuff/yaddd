@@ -23,9 +23,9 @@ from lsprotocol.types import (
 )
 from pygls.server import LanguageServer
 
-from yaddd_linter import __version__
+from yaddd_linter import __version__, import_contracts
 from yaddd_linter.checker import AggregateMutationChecker, LayerIsolationChecker, collect_aggregate_names
-from yaddd_linter.config import load_config_for_path
+from yaddd_linter.config import Config, load_config_for_path
 from yaddd_linter.rules import Violation
 
 logging.basicConfig(stream=sys.stderr, level=logging.WARNING)
@@ -50,14 +50,48 @@ def _violation_to_diagnostic(violation: Violation) -> Diagnostic:
     )
 
 
+#: Layer codes produced by import-linter contracts.
+_CONTRACT_CODES: frozenset[str] = frozenset({"YDDD003", "YDDD004"})
+
+#: Import graphs are reused across documents until a module changes on disk.
+_graph_cache = import_contracts.GraphCache()
+
+
+def _matches_disk(path: Path, source: str) -> bool:
+    """Return True if the buffer is what is saved on disk."""
+    try:
+        return path.read_text(encoding="utf-8") == source
+    except OSError:
+        return False
+
+
+def _contract_violations(path: Path, config: Config) -> list[Violation] | None:
+    """Layer violations for ``path`` from import-linter, or None if the graph does not cover it."""
+    result = import_contracts.check_paths([path], config.layers, cache=_graph_cache)
+    for warning in result.warnings:
+        logger.warning("%s; falling back to AST layer checks", warning)
+    if path.resolve() not in result.covered:
+        return None
+    return result.violations
+
+
 def check_document(uri: str, source: str, path: Path) -> list[Diagnostic]:
-    """Run yaddd-linter rules against a single in-memory document."""
+    """Run yaddd-linter rules against a single in-memory document.
+
+    Layer rules (YDDD003/YDDD004) come from import-linter contracts while the
+    buffer matches the file on disk (open, save). An unsaved buffer differs
+    from what the import graph sees, so its layer rules run on the AST checker
+    against the buffer itself — as do files outside the import graph.
+    """
     try:
         config = load_config_for_path(path)
-        enabled_codes = config.select if config.select else None
     except ValueError as exc:
         logger.warning("Invalid yaddd-linter config for %s: %s", path, exc)
         return []
+
+    contract_violations: list[Violation] | None = None
+    if any(config.is_enabled(code) for code in _CONTRACT_CODES) and _matches_disk(path, source):
+        contract_violations = _contract_violations(path, config)
 
     aggregates = collect_aggregate_names([path])
     rules = [
@@ -65,15 +99,13 @@ def check_document(uri: str, source: str, path: Path) -> list[Diagnostic]:
         AggregateMutationChecker(aggregates),
     ]
 
-    diagnostics: list[Diagnostic] = []
+    violations: list[Violation] = list(contract_violations or [])
     for rule in rules:
         for violation in rule.check(path, source):
-            if enabled_codes is not None and violation.code not in enabled_codes:
+            if contract_violations is not None and violation.code in _CONTRACT_CODES:
                 continue
-            if violation.code in config.ignore:
-                continue
-            diagnostics.append(_violation_to_diagnostic(violation))
-    return diagnostics
+            violations.append(violation)
+    return [_violation_to_diagnostic(v) for v in violations if config.is_enabled(v.code)]
 
 
 @server.feature(TEXT_DOCUMENT_DID_OPEN)

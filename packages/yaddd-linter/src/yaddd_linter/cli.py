@@ -133,6 +133,8 @@ def _check_sources(
         disk_paths = [path for path in paths or [] if path.name != "-"]
         result = import_contracts.check_paths(disk_paths, layers, indirect=indirect)
         covered = result.covered
+        for warning in result.warnings:
+            print(f"warning: {warning}; falling back to AST layer checks", file=sys.stderr)
         violations.extend(v for v in result.violations if v.code in enabled_codes)
 
     for path, source in sources:
@@ -155,7 +157,10 @@ def _stdin_paths(paths: list[Path], stdin_filename: Path | None) -> frozenset[Pa
 def _print_importlinter_config(paths: list[Path], layers: Mapping[str, LayerPolicy], indirect: bool) -> None:
     """Print the generated ``[tool.importlinter]`` configuration."""
     for layout in import_contracts.discover_layouts(paths):
-        project = import_contracts.prepare(layout, layers, indirect=indirect)
+        try:
+            project = import_contracts.prepare(layout, layers, indirect=indirect)
+        except import_contracts.GraphUnavailableError as exc:
+            raise _CliError(str(exc)) from exc
         print(import_contracts.render_importlinter_config(project.root_packages, project.specs))
 
 

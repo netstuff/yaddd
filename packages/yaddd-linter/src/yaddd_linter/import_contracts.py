@@ -365,21 +365,74 @@ class PreparedProject:
         return (*self.layout.root_packages, *self.framework_packages)
 
 
+class GraphUnavailableError(Exception):
+    """The import graph could not be built (syntax error, missing package, …)."""
+
+
+Snapshot = tuple[tuple[str, int], ...]
+
+
+def _snapshot(layout: ProjectLayout) -> Snapshot:
+    """Modification times of every module in the project's root packages."""
+    entries: list[tuple[str, int]] = []
+    for package in layout.root_packages:
+        for file in sorted((layout.import_root / package).rglob("*.py")):
+            try:
+                entries.append((str(file), file.stat().st_mtime_ns))
+            except OSError:
+                continue
+    return tuple(entries)
+
+
+def _build_graph(layout: ProjectLayout) -> tuple[grimp.ImportGraph, tuple[str, ...]]:
+    with _on_sys_path(layout.import_root):
+        framework = tuple(_available_framework_packages(layout.root_packages))
+        try:
+            graph = grimp.build_graph(
+                *layout.root_packages,
+                *framework,
+                include_external_packages=True,
+                cache_dir=None,
+            )
+        except Exception as exc:  # grimp raises its own exceptions and ValueError/OSError
+            raise GraphUnavailableError(f"cannot build import graph for {layout.import_root}: {exc}") from exc
+    return graph, framework
+
+
+class GraphCache:
+    """Reuse import graphs until a module of the project changes on disk.
+
+    Meant for long-running processes such as the LSP server, where many
+    documents of one project are checked between edits.
+    """
+
+    def __init__(self) -> None:
+        self._entries: dict[ProjectLayout, tuple[Snapshot, grimp.ImportGraph, tuple[str, ...]]] = {}
+
+    def get(self, layout: ProjectLayout) -> tuple[grimp.ImportGraph, tuple[str, ...]]:
+        """Return the graph and framework packages for ``layout``."""
+        snapshot = _snapshot(layout)
+        cached = self._entries.get(layout)
+        if cached is not None and cached[0] == snapshot:
+            return cached[1], cached[2]
+        graph, framework = _build_graph(layout)
+        self._entries[layout] = (snapshot, graph, framework)
+        return graph, framework
+
+
 def prepare(
     layout: ProjectLayout,
     configured: Mapping[str, LayerPolicy] | None,
     *,
     indirect: bool = False,
+    cache: GraphCache | None = None,
 ) -> PreparedProject:
-    """Build the import graph for ``layout`` and derive its contracts."""
-    with _on_sys_path(layout.import_root):
-        framework = _available_framework_packages(layout.root_packages)
-        graph = grimp.build_graph(
-            *layout.root_packages,
-            *framework,
-            include_external_packages=True,
-            cache_dir=None,
-        )
+    """Build (or reuse) the import graph for ``layout`` and derive its contracts.
+
+    Raises:
+        GraphUnavailableError: if grimp cannot build the graph.
+    """
+    graph, framework = cache.get(layout) if cache is not None else _build_graph(layout)
     modules = graph.modules
     layers = layer_modules(modules, layout.root_packages)
     framework_layers: dict[str, set[str]] = {}
@@ -388,7 +441,7 @@ def prepare(
             if f"{package}.{layer}" in modules:
                 framework_layers.setdefault(layer, set()).add(f"{package}.{layer}")
     specs = build_contracts(layers, effective_policies(configured), framework_layers, indirect=indirect)
-    return PreparedProject(layout=layout, graph=graph, specs=specs, framework_packages=tuple(framework))
+    return PreparedProject(layout=layout, graph=graph, specs=specs, framework_packages=framework)
 
 
 def _module_path(import_root: Path, module: str) -> Path:
@@ -474,8 +527,11 @@ class ContractResult:
 
     violations: list[Violation]
     #: Resolved paths of every module in the graph. Files outside it (no
-    #: ``__init__.py``, namespace packages, stdin) are left to the AST checker.
+    #: ``__init__.py``, namespace packages, stdin, projects whose graph could
+    #: not be built) are left to the AST checker.
     covered: frozenset[Path]
+    #: Why a project was skipped, e.g. a syntax error somewhere in it.
+    warnings: list[str] = field(default_factory=list[str])
 
 
 def _covered_files(project: PreparedProject) -> set[Path]:
@@ -492,19 +548,26 @@ def check_paths(
     configured: Mapping[str, LayerPolicy] | None,
     *,
     indirect: bool = False,
+    cache: GraphCache | None = None,
 ) -> ContractResult:
     """Run the import contracts for every project the paths belong to.
 
     The graph always covers whole root packages (an import chain does not stop
     at the requested files), but only violations inside the requested paths
-    are reported.
+    are reported. A project whose graph cannot be built is skipped with a
+    warning, so its files fall back to the AST checker.
     """
     requested = [p.resolve() for p in paths]
     cwd = Path.cwd()
     violations: list[Violation] = []
     covered: set[Path] = set()
+    warnings: list[str] = []
     for layout in discover_layouts(requested):
-        project = prepare(layout, configured, indirect=indirect)
+        try:
+            project = prepare(layout, configured, indirect=indirect, cache=cache)
+        except GraphUnavailableError as exc:
+            warnings.append(str(exc))
+            continue
         covered |= _covered_files(project)
         for violation in run_contracts(project):
             file = Path(violation.path)
@@ -514,4 +577,4 @@ def check_paths(
             if file.is_relative_to(cwd):
                 violation = replace(violation, path=str(file.relative_to(cwd)))
             violations.append(violation)
-    return ContractResult(violations=violations, covered=frozenset(covered))
+    return ContractResult(violations=violations, covered=frozenset(covered), warnings=warnings)

@@ -172,6 +172,50 @@ def test_check_paths_reports_covered_files(tmp_path: Path) -> None:
     assert (tmp_path / "scripts" / "loose.py").resolve() not in covered
 
 
+def test_graph_cache_reuses_graph_until_a_module_changes(tmp_path: Path) -> None:
+    import os
+
+    _flat_project(tmp_path)
+    layout = ic.discover_layouts([tmp_path / "app"])[0]
+    cache = ic.GraphCache()
+    first, _ = cache.get(layout)
+    assert cache.get(layout)[0] is first
+
+    module = tmp_path / "app" / "domain" / "order.py"
+    module.write_text("import sqlalchemy\n", encoding="utf-8")
+    stat = module.stat()
+    os.utime(module, ns=(stat.st_atime_ns, stat.st_mtime_ns + 1_000_000))
+    rebuilt, _ = cache.get(layout)
+    assert rebuilt is not first
+    assert "sqlalchemy" in rebuilt.find_modules_directly_imported_by("app.domain.order")
+
+
+def test_check_paths_skips_project_with_syntax_error(tmp_path: Path) -> None:
+    _flat_project(tmp_path, {"app/application/broken.py": "def broken(:\n"})
+    result = ic.check_paths([tmp_path / "app"], None)
+    assert result.violations == []
+    assert result.covered == frozenset()
+    assert len(result.warnings) == 1
+    assert "broken.py" in result.warnings[0]
+
+
+def test_cli_falls_back_to_ast_on_syntax_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _flat_project(
+        tmp_path,
+        {
+            "app/domain/order.py": "from app.application import handlers\n",
+            "app/application/broken.py": "def broken(:\n",
+        },
+    )
+    monkeypatch.chdir(tmp_path)
+    assert main(["app"]) == 1
+    captured = capsys.readouterr()
+    assert captured.out.count("YDDD003") == 1
+    assert "falling back to AST layer checks" in captured.err
+
+
 def test_cli_default_engine_is_import_linter(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

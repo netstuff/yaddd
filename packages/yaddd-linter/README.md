@@ -77,9 +77,14 @@ import-linter contracts and run on the project's import graph.
 - a custom `yaddd_third_party` contract enforces the per-layer third-party
   allowlist (YDDD004) — import-linter itself only supports deny-lists.
 
-Files the import graph cannot see — sources read from stdin and modules outside
-a regular package (no `__init__.py`) — fall back to the built-in AST checker,
-so every file keeps the rules.
+Wherever the import graph cannot be trusted, the built-in AST checker takes
+over, so every file keeps the rules:
+
+- sources read from stdin and unsaved editor buffers (the graph reflects the
+  files on disk);
+- modules outside a regular package (no `__init__.py`);
+- projects whose graph cannot be built, e.g. because of a syntax error in any
+  module (the CLI prints a warning).
 
 Only direct imports are reported by default. `--indirect-imports` also reports
 import chains (`domain -> shared -> infrastructure`); note that a composition
@@ -93,8 +98,7 @@ lint-imports
 ```
 
 > **Deprecated:** `--engine ast` restores the previous AST-only layer checks.
-> It is deprecated since 0.3.0 and planned for removal in 0.4.0. The LSP server still uses the AST
-> checker until it is migrated.
+> It is deprecated since 0.3.0 and planned for removal in 0.4.0.
 
 ## Configuration
 
@@ -183,3 +187,9 @@ Diagnostics are cleared on `textDocument/didClose`.
 
 The LSP server reads the same `[tool.yaddd-linter]` configuration from the
 nearest `pyproject.toml`.
+
+Layer rules in the editor follow the CLI: while a document matches the file on
+disk (open, save) YDDD003/YDDD004 come from import-linter contracts; while it has
+unsaved changes they are checked by the AST checker against the buffer. The
+import graph is cached and rebuilt only when a module of the project changes on
+disk.
