@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import re
 import sys
 from collections.abc import Mapping
 from pathlib import Path
@@ -11,6 +12,10 @@ from yaddd_linter.aggregate import find_aggregate_classes, is_aggregate_classdef
 from yaddd_linter.config import LayerPolicy
 from yaddd_linter.layers import (
     ALLOWED_IMPORTS,
+    APPLICATION,
+    DOMAIN,
+    PRESENTATION,
+    TESTING,
     UNKNOWN,
     Layer,
     layer_from_module,
@@ -110,6 +115,50 @@ def _annotation_name(node: ast.expr | None) -> str | None:
             parts.append(current.id)
         return ".".join(reversed(parts))
     return None
+
+
+_ABSTRACT_BASES: frozenset[str] = frozenset({"ABC", "Protocol", "ABCMeta"})
+
+
+def _base_names(node: ast.ClassDef) -> set[str]:
+    """Return the simple names of all base classes, including subscripted bases."""
+    names: set[str] = set()
+    for base in node.bases:
+        target = base.value if isinstance(base, ast.Subscript) else base
+        name = _annotation_name(target)
+        if name:
+            names.add(name.split(".")[-1])
+    return names
+
+
+def _is_abstract_classdef(node: ast.ClassDef) -> bool:
+    """Return True for abstract classes (ABC, Protocol, ABCMeta metaclass)."""
+    if _base_names(node) & _ABSTRACT_BASES:
+        return True
+    for keyword in node.keywords:
+        name = _annotation_name(keyword.value)
+        if name and name.split(".")[-1] == "ABCMeta":
+            return True
+    return False
+
+
+def _has_annotated_fields(node: ast.ClassDef) -> bool:
+    """Return True when the class declares annotated fields (a data carrier)."""
+    return any(isinstance(item, ast.AnnAssign) for item in node.body)
+
+
+def _is_dunder_all(node: ast.stmt) -> bool:
+    """Return True for a module-level ``__all__`` assignment."""
+    if isinstance(node, ast.AnnAssign):
+        return isinstance(node.target, ast.Name) and node.target.id == "__all__"
+    if isinstance(node, ast.Assign):
+        return all(isinstance(target, ast.Name) and target.id == "__all__" for target in node.targets)
+    return False
+
+
+def _snake_case(name: str) -> str:
+    """Convert a CamelCase class name to snake_case."""
+    return re.sub(r"(?<!^)(?=[A-Z])", "_", name).lower()
 
 
 class LayerIsolationChecker(Rule):
@@ -369,6 +418,297 @@ class AggregateMutationChecker(Rule):
                 f"of variable '{var_name}' outside aggregate methods",
             )
         return None
+
+
+class AggregateBaseChecker(Rule):
+    """Ensure aggregate modules subclass AggregateRoot/Entity instead of bare dataclasses."""
+
+    def check(self, path: Path, source: str) -> list[Violation]:
+        if layer_from_path(path) is not DOMAIN or "aggregates" not in path.parts:
+            return []
+        try:
+            tree = ast.parse(source, filename=str(path))
+        except SyntaxError:
+            return []
+
+        violations: list[Violation] = []
+        for node in tree.body:
+            if not isinstance(node, ast.ClassDef):
+                continue
+            if is_aggregate_classdef(node) or _is_abstract_classdef(node):
+                continue
+            violations.append(
+                Violation(
+                    str(path),
+                    node.lineno,
+                    node.col_offset,
+                    "YDDD006",
+                    f"Aggregate class {node.name!r} must inherit from yaddd AggregateRoot/Entity; "
+                    "a bare dataclass skips invariant checks, identity equality and the event stream",
+                )
+            )
+        return violations
+
+
+class AggregateModuleChecker(Rule):
+    """Ensure an aggregate module holds exactly one aggregate and nothing else."""
+
+    def check(self, path: Path, source: str) -> list[Violation]:
+        if layer_from_path(path) is not DOMAIN or "aggregates" not in path.parts:
+            return []
+        if path.name == "__init__.py":
+            return []
+        try:
+            tree = ast.parse(source, filename=str(path))
+        except SyntaxError:
+            return []
+
+        violations: list[Violation] = []
+        classes: list[ast.ClassDef] = []
+        for node in tree.body:
+            if isinstance(node, ast.ClassDef):
+                classes.append(node)
+                if len(classes) > 1:
+                    violations.append(
+                        Violation(
+                            str(path),
+                            node.lineno,
+                            node.col_offset,
+                            "YDDD008",
+                            f"Aggregate module must contain exactly one class; move {node.name!r} to its own module",
+                        )
+                    )
+            elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                violations.append(
+                    Violation(
+                        str(path),
+                        node.lineno,
+                        node.col_offset,
+                        "YDDD008",
+                        f"Aggregate module must not define functions; move {node.name!r} out",
+                    )
+                )
+            elif isinstance(node, (ast.Assign, ast.AnnAssign)) and not _is_dunder_all(node):
+                violations.append(
+                    Violation(
+                        str(path),
+                        node.lineno,
+                        node.col_offset,
+                        "YDDD008",
+                        "Aggregate module must not declare module-level constants; move them to constants.py",
+                    )
+                )
+
+        if classes:
+            expected = _snake_case(classes[0].name)
+            if path.stem != expected:
+                violations.append(
+                    Violation(
+                        str(path),
+                        classes[0].lineno,
+                        classes[0].col_offset,
+                        "YDDD008",
+                        f"Aggregate class {classes[0].name!r} does not match module name {path.stem!r}; "
+                        f"expected module {expected!r}",
+                    )
+                )
+        return violations
+
+
+class ApplicationBaseChecker(Rule):
+    """Ensure commands, queries and DTOs subclass the yaddd application bases."""
+
+    _REQUIRED_BASES: dict[str, tuple[frozenset[str], str]] = {
+        "commands.py": (frozenset({"Command", "Query"}), "yaddd Command/Query"),
+        "dto.py": (frozenset({"DTO"}), "yaddd DTO"),
+    }
+
+    def check(self, path: Path, source: str) -> list[Violation]:
+        requirement = self._REQUIRED_BASES.get(path.name)
+        if requirement is None or layer_from_path(path) is not APPLICATION:
+            return []
+        required, label = requirement
+        try:
+            tree = ast.parse(source, filename=str(path))
+        except SyntaxError:
+            return []
+
+        violations: list[Violation] = []
+        for node in tree.body:
+            if not isinstance(node, ast.ClassDef):
+                continue
+            # Only data carriers are checked: constant holders and abstract
+            # bases may live in the same module without inheriting anything.
+            if _is_abstract_classdef(node) or not _has_annotated_fields(node):
+                continue
+            if _base_names(node) & required:
+                continue
+            violations.append(
+                Violation(
+                    str(path),
+                    node.lineno,
+                    node.col_offset,
+                    "YDDD007",
+                    f"Data class {node.name!r} must inherit from {label}; "
+                    "a bare dataclass or pydantic model bypasses the application contract",
+                )
+            )
+        return violations
+
+
+class PresentationSchemaChecker(Rule):
+    """Ensure presentation schemas follow the request/response conversion contracts."""
+
+    _APPLICATION_RESPONSE_BASES: frozenset[str] = frozenset({"ApplicationResponse", "PydanticApplicationResponse"})
+
+    def check(self, path: Path, source: str) -> list[Violation]:
+        in_schemas = path.name == "schemas.py" or "schemas" in path.parts
+        if layer_from_path(path) is not PRESENTATION or not in_schemas:
+            return []
+        try:
+            tree = ast.parse(source, filename=str(path))
+        except SyntaxError:
+            return []
+
+        violations: list[Violation] = []
+        for node in tree.body:
+            if not isinstance(node, ast.ClassDef) or _is_abstract_classdef(node):
+                continue
+            if node.name.endswith("Request") and not self._defines_method(node, "to_message"):
+                violations.append(
+                    Violation(
+                        str(path),
+                        node.lineno,
+                        node.col_offset,
+                        "YDDD009",
+                        f"Request schema {node.name!r} must define to_message(); "
+                        "routers dispatch uniformly via bus.dispatch(payload.to_message())",
+                    )
+                )
+            if _base_names(node) & self._APPLICATION_RESPONSE_BASES and not self._defines_method(node, "from_dto"):
+                violations.append(
+                    Violation(
+                        str(path),
+                        node.lineno,
+                        node.col_offset,
+                        "YDDD009",
+                        f"Response schema {node.name!r} declares an application link "
+                        "but must define a from_dto() factory",
+                    )
+                )
+        return violations
+
+    def _defines_method(self, node: ast.ClassDef, name: str) -> bool:
+        """Return True when the class body defines a method with the given name."""
+        return any(
+            isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name == name for item in node.body
+        )
+
+
+class ApplicationSerializationChecker(Rule):
+    """Keep transport rendering out of the application layer."""
+
+    _SERIALIZATION_METHODS: frozenset[str] = frozenset({"to_payload", "to_json", "to_jsonable"})
+
+    def check(self, path: Path, source: str) -> list[Violation]:
+        if layer_from_path(path) is not APPLICATION:
+            return []
+        try:
+            tree = ast.parse(source, filename=str(path))
+        except SyntaxError:
+            return []
+
+        violations: list[Violation] = []
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.ClassDef):
+                continue
+            for item in node.body:
+                if not isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    continue
+                if item.name in self._SERIALIZATION_METHODS:
+                    violations.append(
+                        Violation(
+                            str(path),
+                            item.lineno,
+                            item.col_offset,
+                            "YDDD011",
+                            f"Application layer must not render transport payloads; "
+                            f"move {item.name!r} to a presentation adapter",
+                        )
+                    )
+        return violations
+
+
+class ModuleShapeChecker(Rule):
+    """Enforce module decomposition limits: no grab-bag names, bounded size."""
+
+    _GRAB_BAG_NAMES: frozenset[str] = frozenset({"utils.py", "helpers.py", "common.py", "misc.py"})
+
+    def __init__(self, max_lines: int = 300, max_public_names: int = 10) -> None:
+        self.max_lines = max_lines
+        self.max_public_names = max_public_names
+
+    def check(self, path: Path, source: str) -> list[Violation]:
+        if path.name == "__init__.py":
+            return []
+
+        violations: list[Violation] = []
+        if path.name in self._GRAB_BAG_NAMES:
+            violations.append(
+                Violation(
+                    str(path),
+                    1,
+                    0,
+                    "YDDD010",
+                    f"Grab-bag module {path.name!r} is forbidden; "
+                    "give the shared concept a named module close to the concept it serves",
+                )
+            )
+
+        if layer_from_path(path) is TESTING:
+            return violations
+        line_count = len(source.splitlines())
+        if line_count > self.max_lines:
+            violations.append(
+                Violation(
+                    str(path),
+                    1,
+                    0,
+                    "YDDD010",
+                    f"Module has {line_count} lines (limit {self.max_lines}); split it by context",
+                )
+            )
+        try:
+            tree = ast.parse(source, filename=str(path))
+        except SyntaxError:
+            return violations
+        public_names = self._public_names(tree)
+        if len(public_names) > self.max_public_names:
+            violations.append(
+                Violation(
+                    str(path),
+                    1,
+                    0,
+                    "YDDD010",
+                    f"Module exposes {len(public_names)} public names (limit {self.max_public_names}); "
+                    "split it by context",
+                )
+            )
+        return violations
+
+    def _public_names(self, tree: ast.Module) -> list[str]:
+        """Collect top-level public names: classes, functions and assignments."""
+        names: list[str] = []
+        for node in tree.body:
+            if isinstance(node, (ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+                if not node.name.startswith("_"):
+                    names.append(node.name)
+            elif isinstance(node, (ast.Assign, ast.AnnAssign)):
+                targets = [node.target] if isinstance(node, ast.AnnAssign) else node.targets
+                for target in targets:
+                    if isinstance(target, ast.Name) and not target.id.startswith("_"):
+                        names.append(target.id)
+        return names
 
 
 def collect_aggregate_names(paths: list[Path]) -> set[str]:

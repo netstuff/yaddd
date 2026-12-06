@@ -3,8 +3,14 @@
 from pathlib import Path
 
 from yaddd_linter.checker import (
+    AggregateBaseChecker,
+    AggregateModuleChecker,
     AggregateMutationChecker,
+    ApplicationBaseChecker,
+    ApplicationSerializationChecker,
     LayerIsolationChecker,
+    ModuleShapeChecker,
+    PresentationSchemaChecker,
     collect_aggregate_names,
 )
 from yaddd_linter.config import LayerPolicy
@@ -363,3 +369,541 @@ def bad_handler(order: Order) -> None:
         violations = AggregateMutationChecker(aggregates).check(path, source)
         assert len(violations) == 1
         assert violations[0].code == "YDDD002"
+
+
+class TestAggregateBaseChecker:
+    def test_bare_dataclass_in_aggregates(self, tmp_path: Path) -> None:
+        source = """
+from dataclasses import dataclass
+from uuid import UUID
+
+
+@dataclass
+class Order:
+    id: UUID
+    status: str
+"""
+        path = _tmp_file(tmp_path, "app/domain/orders/aggregates/order.py", source)
+        violations = AggregateBaseChecker().check(path, source)
+        assert len(violations) == 1
+        assert violations[0].code == "YDDD006"
+        assert "Order" in violations[0].message
+
+    def test_aggregate_root_subclass_allowed(self, tmp_path: Path) -> None:
+        source = """
+from uuid import UUID
+
+from yaddd import AggregateRoot
+
+
+class Order(AggregateRoot):
+    id: UUID
+    status: str
+"""
+        path = _tmp_file(tmp_path, "app/domain/orders/aggregates/order.py", source)
+        violations = AggregateBaseChecker().check(path, source)
+        assert len(violations) == 0
+
+    def test_entity_subclass_allowed(self, tmp_path: Path) -> None:
+        source = """
+from uuid import UUID
+
+from yaddd.domain import Entity
+
+
+class OrderLine(Entity):
+    id: UUID
+"""
+        path = _tmp_file(tmp_path, "app/domain/orders/aggregates/order_line.py", source)
+        violations = AggregateBaseChecker().check(path, source)
+        assert len(violations) == 0
+
+    def test_abstract_class_allowed(self, tmp_path: Path) -> None:
+        source = """
+from abc import ABC
+
+
+class OrderBase(ABC):
+    pass
+"""
+        path = _tmp_file(tmp_path, "app/domain/orders/aggregates/order_base.py", source)
+        violations = AggregateBaseChecker().check(path, source)
+        assert len(violations) == 0
+
+    def test_class_outside_aggregates_dir_allowed(self, tmp_path: Path) -> None:
+        source = """
+from uuid import UUID
+
+from yaddd_pydantic import PydanticVO
+
+
+class Money(PydanticVO):
+    amount: int
+"""
+        path = _tmp_file(tmp_path, "app/domain/orders/value_objects.py", source)
+        violations = AggregateBaseChecker().check(path, source)
+        assert len(violations) == 0
+
+    def test_class_outside_domain_layer_allowed(self, tmp_path: Path) -> None:
+        source = """
+class OrderRow:
+    pass
+"""
+        path = _tmp_file(tmp_path, "app/infrastructure/database/aggregates/order.py", source)
+        violations = AggregateBaseChecker().check(path, source)
+        assert len(violations) == 0
+
+
+class TestAggregateModuleChecker:
+    def test_clean_aggregate_module_allowed(self, tmp_path: Path) -> None:
+        source = '''"""The Order aggregate."""
+
+from uuid import UUID
+
+from yaddd import AggregateRoot
+
+__all__ = ["Order"]
+
+
+class Order(AggregateRoot):
+    id: UUID
+    status: str
+'''
+        path = _tmp_file(tmp_path, "app/domain/orders/aggregates/order.py", source)
+        violations = AggregateModuleChecker().check(path, source)
+        assert len(violations) == 0
+
+    def test_second_class_flagged(self, tmp_path: Path) -> None:
+        source = """
+from yaddd import AggregateRoot
+
+
+class Order(AggregateRoot):
+    status: str
+
+
+class Payment(AggregateRoot):
+    amount: int
+"""
+        path = _tmp_file(tmp_path, "app/domain/orders/aggregates/order.py", source)
+        violations = AggregateModuleChecker().check(path, source)
+        assert len(violations) == 1
+        assert violations[0].code == "YDDD008"
+        assert "Payment" in violations[0].message
+
+    def test_module_level_function_flagged(self, tmp_path: Path) -> None:
+        source = """
+from yaddd import AggregateRoot
+
+
+class Order(AggregateRoot):
+    status: str
+
+
+def helper() -> None:
+    pass
+"""
+        path = _tmp_file(tmp_path, "app/domain/orders/aggregates/order.py", source)
+        violations = AggregateModuleChecker().check(path, source)
+        assert len(violations) == 1
+        assert violations[0].code == "YDDD008"
+        assert "helper" in violations[0].message
+
+    def test_module_level_constant_flagged(self, tmp_path: Path) -> None:
+        source = """
+from yaddd import AggregateRoot
+
+MAX_TOTAL = 1000
+
+
+class Order(AggregateRoot):
+    status: str
+"""
+        path = _tmp_file(tmp_path, "app/domain/orders/aggregates/order.py", source)
+        violations = AggregateModuleChecker().check(path, source)
+        assert len(violations) == 1
+        assert violations[0].code == "YDDD008"
+        assert "constants.py" in violations[0].message
+
+    def test_module_name_mismatch_flagged(self, tmp_path: Path) -> None:
+        source = """
+from yaddd import AggregateRoot
+
+
+class Order(AggregateRoot):
+    status: str
+"""
+        path = _tmp_file(tmp_path, "app/domain/orders/aggregates/payment.py", source)
+        violations = AggregateModuleChecker().check(path, source)
+        assert len(violations) == 1
+        assert violations[0].code == "YDDD008"
+        assert "payment" in violations[0].message
+
+    def test_snake_case_module_name_allowed(self, tmp_path: Path) -> None:
+        source = """
+from yaddd import AggregateRoot
+
+
+class OrderLine(AggregateRoot):
+    sku: str
+"""
+        path = _tmp_file(tmp_path, "app/domain/orders/aggregates/order_line.py", source)
+        violations = AggregateModuleChecker().check(path, source)
+        assert len(violations) == 0
+
+    def test_init_module_skipped(self, tmp_path: Path) -> None:
+        source = "MAX_TOTAL = 1000\n"
+        path = _tmp_file(tmp_path, "app/domain/orders/aggregates/__init__.py", source)
+        violations = AggregateModuleChecker().check(path, source)
+        assert len(violations) == 0
+
+    def test_module_outside_aggregates_dir_skipped(self, tmp_path: Path) -> None:
+        source = """
+MAX_TOTAL = 1000
+
+
+def helper() -> None:
+    pass
+"""
+        path = _tmp_file(tmp_path, "app/domain/orders/constants.py", source)
+        violations = AggregateModuleChecker().check(path, source)
+        assert len(violations) == 0
+
+
+class TestApplicationBaseChecker:
+    def test_bare_dataclass_command(self, tmp_path: Path) -> None:
+        source = """
+from dataclasses import dataclass
+
+
+@dataclass
+class PlaceOrder:
+    reference: str
+    total: int
+"""
+        path = _tmp_file(tmp_path, "app/application/commands.py", source)
+        violations = ApplicationBaseChecker().check(path, source)
+        assert len(violations) == 1
+        assert violations[0].code == "YDDD007"
+        assert "PlaceOrder" in violations[0].message
+
+    def test_pydantic_command(self, tmp_path: Path) -> None:
+        source = """
+from pydantic import BaseModel
+
+
+class PlaceOrder(BaseModel):
+    reference: str
+"""
+        path = _tmp_file(tmp_path, "app/application/commands.py", source)
+        violations = ApplicationBaseChecker().check(path, source)
+        assert len(violations) == 1
+        assert violations[0].code == "YDDD007"
+
+    def test_command_subclass_allowed(self, tmp_path: Path) -> None:
+        source = """
+from yaddd import Command
+
+
+class PlaceOrder(Command):
+    reference: str
+"""
+        path = _tmp_file(tmp_path, "app/application/commands.py", source)
+        violations = ApplicationBaseChecker().check(path, source)
+        assert len(violations) == 0
+
+    def test_query_subclass_allowed(self, tmp_path: Path) -> None:
+        source = """
+from uuid import UUID
+
+from yaddd import Query
+
+
+class GetOrder(Query):
+    order_id: UUID
+"""
+        path = _tmp_file(tmp_path, "app/application/commands.py", source)
+        violations = ApplicationBaseChecker().check(path, source)
+        assert len(violations) == 0
+
+    def test_bare_dataclass_dto(self, tmp_path: Path) -> None:
+        source = """
+from dataclasses import dataclass
+
+
+@dataclass
+class OrderDTO:
+    order_id: int
+"""
+        path = _tmp_file(tmp_path, "app/application/dto.py", source)
+        violations = ApplicationBaseChecker().check(path, source)
+        assert len(violations) == 1
+        assert violations[0].code == "YDDD007"
+
+    def test_dto_subclass_allowed(self, tmp_path: Path) -> None:
+        source = """
+from yaddd import DTO
+
+
+class OrderDTO(DTO):
+    order_id: int
+"""
+        path = _tmp_file(tmp_path, "app/application/dto.py", source)
+        violations = ApplicationBaseChecker().check(path, source)
+        assert len(violations) == 0
+
+    def test_constants_holder_allowed(self, tmp_path: Path) -> None:
+        source = """
+class OrderPayloadKey:
+    ORDER_ID = "order_id"
+    REFERENCE = "reference"
+"""
+        path = _tmp_file(tmp_path, "app/application/dto.py", source)
+        violations = ApplicationBaseChecker().check(path, source)
+        assert len(violations) == 0
+
+    def test_abstract_class_allowed(self, tmp_path: Path) -> None:
+        source = """
+from abc import ABC
+
+
+class BaseCommand(ABC):
+    reference: str
+"""
+        path = _tmp_file(tmp_path, "app/application/commands.py", source)
+        violations = ApplicationBaseChecker().check(path, source)
+        assert len(violations) == 0
+
+    def test_commands_module_outside_application_allowed(self, tmp_path: Path) -> None:
+        source = """
+from dataclasses import dataclass
+
+
+@dataclass
+class CliOptions:
+    verbose: bool
+"""
+        path = _tmp_file(tmp_path, "app/presentation/commands.py", source)
+        violations = ApplicationBaseChecker().check(path, source)
+        assert len(violations) == 0
+
+
+class TestPresentationSchemaChecker:
+    def test_request_without_to_message(self, tmp_path: Path) -> None:
+        source = """
+from pydantic import BaseModel
+
+
+class PlaceOrderRequest(BaseModel):
+    reference: str
+"""
+        path = _tmp_file(tmp_path, "app/presentation/api/schemas.py", source)
+        violations = PresentationSchemaChecker().check(path, source)
+        assert len(violations) == 1
+        assert violations[0].code == "YDDD009"
+        assert "to_message" in violations[0].message
+
+    def test_request_with_to_message_allowed(self, tmp_path: Path) -> None:
+        source = """
+from yaddd_pydantic import PydanticRequestSchema
+
+
+class PlaceOrderRequest(PydanticRequestSchema):
+    reference: str
+
+    def to_message(self):
+        return None
+"""
+        path = _tmp_file(tmp_path, "app/presentation/api/schemas.py", source)
+        violations = PresentationSchemaChecker().check(path, source)
+        assert len(violations) == 0
+
+    def test_application_response_without_from_dto(self, tmp_path: Path) -> None:
+        source = """
+from yaddd_pydantic import PydanticApplicationResponse
+
+
+class OrderResponse(PydanticApplicationResponse):
+    reference: str
+"""
+        path = _tmp_file(tmp_path, "app/presentation/api/schemas.py", source)
+        violations = PresentationSchemaChecker().check(path, source)
+        assert len(violations) == 1
+        assert violations[0].code == "YDDD009"
+        assert "from_dto" in violations[0].message
+
+    def test_application_response_with_from_dto_allowed(self, tmp_path: Path) -> None:
+        source = """
+from yaddd_pydantic import PydanticApplicationResponse
+
+
+class OrderResponse(PydanticApplicationResponse):
+    reference: str
+
+    @classmethod
+    def from_dto(cls, dto):
+        return cls(reference=dto.reference)
+"""
+        path = _tmp_file(tmp_path, "app/presentation/api/schemas.py", source)
+        violations = PresentationSchemaChecker().check(path, source)
+        assert len(violations) == 0
+
+    def test_plain_response_allowed(self, tmp_path: Path) -> None:
+        source = """
+from pydantic import BaseModel
+
+
+class ErrorResponse(BaseModel):
+    code: str
+    message: str
+"""
+        path = _tmp_file(tmp_path, "app/presentation/api/schemas.py", source)
+        violations = PresentationSchemaChecker().check(path, source)
+        assert len(violations) == 0
+
+    def test_abstract_request_allowed(self, tmp_path: Path) -> None:
+        source = """
+from abc import ABC
+
+
+class BaseRequest(ABC):
+    pass
+"""
+        path = _tmp_file(tmp_path, "app/presentation/api/schemas.py", source)
+        violations = PresentationSchemaChecker().check(path, source)
+        assert len(violations) == 0
+
+    def test_schemas_outside_presentation_skipped(self, tmp_path: Path) -> None:
+        source = """
+class PlaceOrderRequest:
+    reference: str
+"""
+        path = _tmp_file(tmp_path, "app/application/schemas.py", source)
+        violations = PresentationSchemaChecker().check(path, source)
+        assert len(violations) == 0
+
+    def test_non_schemas_file_skipped(self, tmp_path: Path) -> None:
+        source = """
+class PlaceOrderRequest:
+    reference: str
+"""
+        path = _tmp_file(tmp_path, "app/presentation/api/orders.py", source)
+        violations = PresentationSchemaChecker().check(path, source)
+        assert len(violations) == 0
+
+    def test_schemas_package_module_checked(self, tmp_path: Path) -> None:
+        source = """
+from pydantic import BaseModel
+
+
+class PlaceOrderRequest(BaseModel):
+    reference: str
+"""
+        path = _tmp_file(tmp_path, "app/presentation/api/schemas/orders.py", source)
+        violations = PresentationSchemaChecker().check(path, source)
+        assert len(violations) == 1
+        assert violations[0].code == "YDDD009"
+
+
+class TestModuleShapeChecker:
+    def test_grab_bag_module_name_flagged(self, tmp_path: Path) -> None:
+        path = _tmp_file(tmp_path, "app/application/helpers.py", "X = 1\n")
+        violations = ModuleShapeChecker().check(path, "X = 1\n")
+        assert len(violations) == 1
+        assert violations[0].code == "YDDD010"
+        assert "Grab-bag" in violations[0].message
+
+    def test_too_many_lines_flagged(self, tmp_path: Path) -> None:
+        source = "X = 1\n" * 301
+        path = _tmp_file(tmp_path, "app/application/orders.py", source)
+        violations = ModuleShapeChecker().check(path, source)
+        assert any("lines" in v.message for v in violations)
+
+    def test_too_many_public_names_flagged(self, tmp_path: Path) -> None:
+        source = "\n".join(f"VALUE_{index} = {index}" for index in range(11))
+        path = _tmp_file(tmp_path, "app/application/orders.py", source)
+        violations = ModuleShapeChecker().check(path, source)
+        assert any("public names" in v.message for v in violations)
+
+    def test_private_and_dunder_names_not_counted(self, tmp_path: Path) -> None:
+        source = "\n".join([f"_{index} = {index}" for index in range(15)] + ['__all__ = ["A"]', "A = 1"])
+        path = _tmp_file(tmp_path, "app/application/orders.py", source)
+        violations = ModuleShapeChecker().check(path, source)
+        assert len(violations) == 0
+
+    def test_small_module_allowed(self, tmp_path: Path) -> None:
+        source = """
+class OrderService:
+    pass
+
+
+def place_order() -> None:
+    pass
+"""
+        path = _tmp_file(tmp_path, "app/application/orders.py", source)
+        violations = ModuleShapeChecker().check(path, source)
+        assert len(violations) == 0
+
+    def test_init_module_skipped(self, tmp_path: Path) -> None:
+        source = "\n".join(f"from app.application.m{index} import X{index}" for index in range(20))
+        path = _tmp_file(tmp_path, "app/application/__init__.py", source)
+        violations = ModuleShapeChecker().check(path, source)
+        assert len(violations) == 0
+
+    def test_test_module_size_not_checked(self, tmp_path: Path) -> None:
+        source = "def test_x() -> None:\n    pass\n" * 100
+        path = _tmp_file(tmp_path, "tests/unit/test_orders.py", source)
+        violations = ModuleShapeChecker().check(path, source)
+        assert len(violations) == 0
+
+    def test_custom_thresholds(self, tmp_path: Path) -> None:
+        source = "A = 1\nB = 2\n"
+        path = _tmp_file(tmp_path, "app/application/orders.py", source)
+        violations = ModuleShapeChecker(max_lines=300, max_public_names=1).check(path, source)
+        assert any("public names" in v.message for v in violations)
+
+
+class TestApplicationSerializationChecker:
+    def test_to_payload_in_application_flagged(self, tmp_path: Path) -> None:
+        source = """
+class HealthReport:
+    def to_payload(self) -> dict:
+        return {}
+"""
+        path = _tmp_file(tmp_path, "app/application/health.py", source)
+        violations = ApplicationSerializationChecker().check(path, source)
+        assert len(violations) == 1
+        assert violations[0].code == "YDDD011"
+        assert "to_payload" in violations[0].message
+
+    def test_to_json_in_application_flagged(self, tmp_path: Path) -> None:
+        source = """
+class OrderDTO:
+    def to_json(self) -> str:
+        return ""
+"""
+        path = _tmp_file(tmp_path, "app/application/dto.py", source)
+        violations = ApplicationSerializationChecker().check(path, source)
+        assert len(violations) == 1
+        assert violations[0].code == "YDDD011"
+
+    def test_plain_application_class_allowed(self, tmp_path: Path) -> None:
+        source = """
+class HealthReport:
+    @property
+    def ready(self) -> bool:
+        return True
+"""
+        path = _tmp_file(tmp_path, "app/application/health.py", source)
+        violations = ApplicationSerializationChecker().check(path, source)
+        assert len(violations) == 0
+
+    def test_to_payload_in_presentation_allowed(self, tmp_path: Path) -> None:
+        source = """
+class HealthRenderer:
+    def to_payload(self) -> dict:
+        return {}
+"""
+        path = _tmp_file(tmp_path, "app/presentation/worker/health.py", source)
+        violations = ApplicationSerializationChecker().check(path, source)
+        assert len(violations) == 0

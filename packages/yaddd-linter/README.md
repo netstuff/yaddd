@@ -11,6 +11,27 @@ DDD-aware static analysis for [yaddd](https://github.com/netstuff/yaddd) project
   stdlib, `yaddd` itself, and the pydantic serialization stack behind `PydanticVO`,
   which is documented as a domain base class).
 - **YDDD005** — A yaddd plugin imports another yaddd plugin (e.g. `yaddd_sqlalchemy` imports `yaddd_pydantic`).
+- **YDDD006** — A class in `domain/<slice>/aggregates/` does not inherit from `AggregateRoot`/`Entity`
+  (a bare dataclass skips invariant checks, identity equality and the event stream).
+- **YDDD007** — A data class in `application/**/commands.py` or `application/**/dto.py` does not
+  inherit from `yaddd.Command`/`Query`/`DTO` (a bare dataclass or pydantic model bypasses the
+  application contract). Constant holders without annotated fields are ignored.
+- **YDDD008** — An aggregate module breaks the "one aggregate — one file" rule: more than one
+  class, module-level functions or constants, or a module name that does not match the aggregate
+  name in snake_case. Entities, value objects, constants and helpers are imported, never declared
+  inside an aggregate module.
+- **YDDD009** — A presentation schema breaks the layer-linking contract: a `*Request` class in
+  `presentation/**/schemas.py` (or a `presentation/**/schemas/` package) does not define
+  `to_message()`, or a class inheriting `ApplicationResponse`/`PydanticApplicationResponse` does
+  not define a `from_dto()` factory. Purely presentational responses without the application link
+  are free of requirements.
+- **YDDD010** — Module decomposition limits: a grab-bag module name (`utils.py`, `helpers.py`,
+  `common.py`, `misc.py`), more than 300 lines, or more than 10 public top-level names.
+  `__init__.py` and test modules are exempt from the size limits. Thresholds are configurable via
+  `max_module_lines` and `max_module_public_names` in `[tool.yaddd-linter]`.
+- **YDDD011** — Transport rendering in the application layer: a method named `to_payload`,
+  `to_json` or `to_jsonable` on an application-layer class. The application layer exposes data;
+  rendering into wire formats lives in presentation/infrastructure adapters.
 
 ## Usage
 

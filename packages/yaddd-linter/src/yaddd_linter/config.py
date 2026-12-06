@@ -28,6 +28,8 @@ class Config:
     ignore: frozenset[str]
     exclude: tuple[str, ...]
     layers: Mapping[str, LayerPolicy] = field(default_factory=dict[str, LayerPolicy])
+    max_module_lines: int = 300
+    max_module_public_names: int = 10
 
     def is_enabled(self, code: str) -> bool:
         """Return True if the violation code should be reported."""
@@ -98,7 +100,21 @@ def _load_config_at(path: Path | None, layers_path: Path | None = None) -> Confi
     ignore = _normalize_codes(_as_str_set(tool.get("ignore")))
     exclude = tuple(str(item) for item in tool.get("exclude", []) if isinstance(item, str))
     layers = _load_layers(layers_path, path)
-    return Config(select=select, ignore=ignore, exclude=exclude, layers=layers)
+    return Config(
+        select=select,
+        ignore=ignore,
+        exclude=exclude,
+        layers=layers,
+        max_module_lines=_as_positive_int(tool.get("max_module_lines"), default=300),
+        max_module_public_names=_as_positive_int(tool.get("max_module_public_names"), default=10),
+    )
+
+
+def _as_positive_int(value: Any, default: int) -> int:
+    """Coerce a config value into a positive integer, falling back to the default."""
+    if isinstance(value, int) and not isinstance(value, bool) and value > 0:
+        return value
+    return default
 
 
 def _load_layers(layers_path: Path | None, pyproject_path: Path | None) -> dict[str, LayerPolicy]:

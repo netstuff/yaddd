@@ -19,7 +19,21 @@ class Violation:
 
 
 #: All violation codes emitted by the linter.
-ALL_CODES: frozenset[str] = frozenset({"YDDD001", "YDDD002", "YDDD003", "YDDD004", "YDDD005"})
+ALL_CODES: frozenset[str] = frozenset(
+    {
+        "YDDD001",
+        "YDDD002",
+        "YDDD003",
+        "YDDD004",
+        "YDDD005",
+        "YDDD006",
+        "YDDD007",
+        "YDDD008",
+        "YDDD009",
+        "YDDD010",
+        "YDDD011",
+    }
+)
 
 
 class Rule:
