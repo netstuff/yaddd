@@ -13,6 +13,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+from yaddd_sqlalchemy import DATABASE_CHECK_NAME
 
 from app.application.messaging import EnvelopeKey, EventEnvelope
 from app.composition import Container, build_container
@@ -21,7 +22,7 @@ from app.domain.orders.events import OrderPlaced
 from app.infrastructure.config.settings import Settings
 from app.infrastructure.database.models import orders_table
 from app.infrastructure.database.uow import drop_schema
-from app.infrastructure.health import BROKER_CHECK_NAME, DATABASE_CHECK_NAME
+from app.infrastructure.health import BROKER_CHECK_NAME
 from app.presentation.worker.cli import WorkerCli, build_parser
 from app.presentation.worker.constants import WorkerCommand, WorkerError
 from app.presentation.worker.drain import decode_payload, drain_events

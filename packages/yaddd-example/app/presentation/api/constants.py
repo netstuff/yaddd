@@ -1,20 +1,36 @@
-"""HTTP API constants."""
+"""Message catalog and documentation tags of the HTTP API.
 
-__all__ = [
-    "ApiPath",
-    "ApiSummary",
-    "ApiTag",
-    "ApiTitle",
-    "ErrorFieldDescription",
-    "ErrorPayloadKey",
-    "HealthFieldDescription",
-    "OrderFieldDescription",
-    "OrderPathParam",
-    "UvicornTarget",
-]
+Route paths and parameter names are deliberately NOT here: they are contract
+definitions, declared as literals at the route site, and tests pin them by
+repeating them literally. What lives here are surface messages — the member
+name is the stable key, the value is the default text; a ``Translator`` port
+wraps them at the edge when i18n arrives.
+"""
+
+from enum import StrEnum
 
 
-class OrderFieldDescription:
+__all__ = ["ApiSummary", "ApiTag", "ErrorFieldDescription", "OrderFieldDescription"]
+
+
+class ApiTag(StrEnum):
+    """OpenAPI tags of the API routes."""
+
+    HEALTH = "health"
+    ORDERS = "orders"
+
+
+class ApiSummary(StrEnum):
+    """Route summaries of the API — the message catalog of this edge."""
+
+    PLACE_ORDER = "Place an order"
+    PAY_ORDER = "Settle an order"
+    HEALTH = "Report every dependency check"
+    HEALTH_LIVE = "Liveness probe"
+    HEALTH_READY = "Readiness probe"
+
+
+class OrderFieldDescription(StrEnum):
     """Human-readable descriptions of order fields."""
 
     ORDER_ID = "Order identifier"
@@ -24,74 +40,8 @@ class OrderFieldDescription:
     STATUS = "Current lifecycle status of the order"
 
 
-class HealthFieldDescription:
-    """Human-readable descriptions of health report fields."""
-
-    STATUS = "Aggregated status of every dependency check"
-    READY = "Whether the process is ready to serve traffic"
-    CHECKS = "Outcome of each dependency check"
-    CHECK_NAME = "Name of the checked dependency"
-    CHECK_STATUS = "Outcome of this dependency check"
-    CHECK_DETAIL = "Diagnostic detail when the check is not healthy"
-
-
-class ErrorFieldDescription:
+class ErrorFieldDescription(StrEnum):
     """Human-readable descriptions of error body fields."""
 
     CODE = "Machine-readable error code"
     MESSAGE = "Human-readable error message"
-
-
-class ApiTag:
-    """OpenAPI tags of the API routes."""
-
-    HEALTH = "health"
-    ORDERS = "orders"
-
-
-class ApiPath:
-    """Paths of the HTTP routes."""
-
-    ORDERS_PREFIX = "/orders"
-    HEALTH = "/health"
-    HEALTH_LIVE = "/health/live"
-    HEALTH_READY = "/health/ready"
-    OPENAPI = "/openapi.json"
-
-
-class ApiTitle:
-    """Metadata of the API document."""
-
-    VERSION = "0.2.0"
-    ORDERS_API_DESCRIPTION = "Orders API generated from a yaddd-domain skeleton."
-    API_SUFFIX = " API"
-
-
-class ErrorPayloadKey:
-    """Keys of the uniform error body."""
-
-    CODE = "code"
-    MESSAGE = "message"
-
-
-class OrderPathParam:
-    """Path parameter of the orders router."""
-
-    ORDER_ID = "order_id"
-    DESCRIPTION = "Order identifier"
-
-
-class ApiSummary:
-    """Route summaries of the API."""
-
-    PLACE_ORDER = "Place an order"
-    PAY_ORDER = "Settle an order"
-    HEALTH = "Report every dependency check"
-    HEALTH_LIVE = "Liveness probe"
-    HEALTH_READY = "Readiness probe"
-
-
-class UvicornTarget:
-    """Uvicorn import path of the API ASGI app."""
-
-    API_APP = "app.presentation.api.asgi:app"

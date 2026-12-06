@@ -12,14 +12,16 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncEngine
 from yaddd import BusinessRuleViolationError, ConflictError, EntityNotFoundError
+from yaddd.shared.application.health import ProbeStatus
+from yaddd_sqlalchemy import DATABASE_CHECK_NAME
 
-from app.application.health import ProbeStatus
 from app.composition import build_container
 from app.domain.orders.constants import OrderStatus
 from app.infrastructure.config.settings import Settings
-from app.infrastructure.health import BROKER_CHECK_NAME, DATABASE_CHECK_NAME
+from app.infrastructure.health import BROKER_CHECK_NAME
 from app.presentation.api.app import create_app
-from app.presentation.api.constants import ApiPath, ApiTag, ErrorPayloadKey, OrderPathParam
+from app.presentation.api.constants import ApiTag
+from app.presentation.api.schemas import ErrorResponse
 from tests.shared.constants import TEST_BASE_URL, TEST_CARD_TOKEN, TEST_REFERENCE, TEST_TOTAL
 
 
@@ -38,7 +40,7 @@ async def api(settings: Settings, engine: AsyncEngine) -> AsyncIterator[AsyncCli
 
 
 async def test_place_order_returns_201(api: AsyncClient) -> None:
-    response = await api.post(ApiPath.ORDERS_PREFIX, json={"reference": TEST_REFERENCE, "total": TEST_TOTAL})
+    response = await api.post("/orders", json={"reference": TEST_REFERENCE, "total": TEST_TOTAL})
 
     assert response.status_code == 201
     body = response.json()
@@ -48,62 +50,62 @@ async def test_place_order_returns_201(api: AsyncClient) -> None:
 
 
 async def test_place_order_rejects_a_malformed_reference(api: AsyncClient) -> None:
-    response = await api.post(ApiPath.ORDERS_PREFIX, json={"reference": "nope", "total": TEST_TOTAL})
+    response = await api.post("/orders", json={"reference": "nope", "total": TEST_TOTAL})
 
     assert response.status_code == 422
 
 
 async def test_place_order_rejects_a_negative_total(api: AsyncClient) -> None:
-    response = await api.post(ApiPath.ORDERS_PREFIX, json={"reference": TEST_REFERENCE, "total": -1})
+    response = await api.post("/orders", json={"reference": TEST_REFERENCE, "total": -1})
 
     assert response.status_code == 422
 
 
 async def test_duplicate_reference_maps_to_conflict(api: AsyncClient) -> None:
     payload = {"reference": "ORD-2B3C4D5E", "total": 500}
-    assert (await api.post(ApiPath.ORDERS_PREFIX, json=payload)).status_code == 201
+    assert (await api.post("/orders", json=payload)).status_code == 201
 
-    response = await api.post(ApiPath.ORDERS_PREFIX, json=payload)
+    response = await api.post("/orders", json=payload)
 
     assert response.status_code == 409
-    assert response.json()[ErrorPayloadKey.CODE] == ConflictError.__name__
+    assert ErrorResponse.model_validate(response.json()).code == ConflictError.__name__
 
 
 async def test_pay_marks_the_order_as_paid(api: AsyncClient) -> None:
-    created = (await api.post(ApiPath.ORDERS_PREFIX, json={"reference": "ORD-3C4D5E6F", "total": 900})).json()
+    created = (await api.post("/orders", json={"reference": "ORD-3C4D5E6F", "total": 900})).json()
 
-    response = await api.post(f"{ApiPath.ORDERS_PREFIX}/{created['order_id']}/pay")
+    response = await api.post(f"/orders/{created['order_id']}/pay")
 
     assert response.status_code == 200
     assert response.json()["status"] == OrderStatus.PAID
 
 
 async def test_pay_twice_maps_to_conflict(api: AsyncClient) -> None:
-    created = (await api.post(ApiPath.ORDERS_PREFIX, json={"reference": "ORD-4D5E6F7A", "total": 900})).json()
-    await api.post(f"{ApiPath.ORDERS_PREFIX}/{created['order_id']}/pay")
+    created = (await api.post("/orders", json={"reference": "ORD-4D5E6F7A", "total": 900})).json()
+    await api.post(f"/orders/{created['order_id']}/pay")
 
-    response = await api.post(f"{ApiPath.ORDERS_PREFIX}/{created['order_id']}/pay")
+    response = await api.post(f"/orders/{created['order_id']}/pay")
 
     assert response.status_code == 409
-    assert response.json()[ErrorPayloadKey.CODE] == BusinessRuleViolationError.__name__
+    assert ErrorResponse.model_validate(response.json()).code == BusinessRuleViolationError.__name__
 
 
 async def test_pay_unknown_order_maps_to_404(api: AsyncClient) -> None:
-    response = await api.post(f"{ApiPath.ORDERS_PREFIX}/{uuid4()}/pay")
+    response = await api.post(f"/orders/{uuid4()}/pay")
 
     assert response.status_code == 404
-    assert response.json()[ErrorPayloadKey.CODE] == EntityNotFoundError.__name__
+    assert ErrorResponse.model_validate(response.json()).code == EntityNotFoundError.__name__
 
 
 async def test_pay_with_a_malformed_identifier_maps_to_422(api: AsyncClient) -> None:
-    response = await api.post(f"{ApiPath.ORDERS_PREFIX}/not-a-uuid/pay")
+    response = await api.post("/orders/not-a-uuid/pay")
 
     assert response.status_code == 422
 
 
 async def test_card_token_is_never_echoed_back(api: AsyncClient) -> None:
     response = await api.post(
-        ApiPath.ORDERS_PREFIX,
+        "/orders",
         json={"reference": "ORD-5E6F7A8B", "total": 900, "card_token": TEST_CARD_TOKEN},
     )
 
@@ -112,14 +114,14 @@ async def test_card_token_is_never_echoed_back(api: AsyncClient) -> None:
 
 
 async def test_liveness_is_ok(api: AsyncClient) -> None:
-    response = await api.get(ApiPath.HEALTH_LIVE)
+    response = await api.get("/health/live")
 
     assert response.status_code == 200
     assert response.json()["ready"] is True
 
 
 async def test_health_reports_every_dependency(api: AsyncClient) -> None:
-    response = await api.get(ApiPath.HEALTH)
+    response = await api.get("/health")
 
     assert response.status_code == 200
     body = response.json()
@@ -128,28 +130,28 @@ async def test_health_reports_every_dependency(api: AsyncClient) -> None:
 
 
 async def test_readiness_reports_503_without_its_dependency(api: AsyncClient) -> None:
-    response = await api.get(ApiPath.HEALTH_READY)
+    response = await api.get("/health/ready")
 
     assert response.status_code == 503
     assert response.json()["ready"] is False
 
 
 async def test_openapi_document_is_served(api: AsyncClient) -> None:
-    response = await api.get(ApiPath.OPENAPI)
+    response = await api.get("/openapi.json")
 
     assert response.status_code == 200
     paths = response.json()["paths"]
     assert set(paths) >= {
-        ApiPath.ORDERS_PREFIX,
-        f"{ApiPath.ORDERS_PREFIX}/{{{OrderPathParam.ORDER_ID}}}/pay",
-        ApiPath.HEALTH,
-        ApiPath.HEALTH_LIVE,
-        ApiPath.HEALTH_READY,
+        "/orders",
+        "/orders/{order_id}/pay",
+        "/health",
+        "/health/live",
+        "/health/ready",
     }
 
 
 async def test_api_routes_are_registered_under_their_prefixes(api: AsyncClient) -> None:
-    schema = (await api.get(ApiPath.OPENAPI)).json()
+    schema = (await api.get("/openapi.json")).json()
 
     assert ApiTag.ORDERS in [
         tag for path in schema["paths"].values() for op in path.values() for tag in op.get("tags", [])

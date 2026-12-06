@@ -16,10 +16,11 @@ from typing import Any
 
 from pydantic import ValidationError as PydanticValidationError
 from yaddd import CliCommand, ConflictError, YadddError
+from yaddd.shared.application.health import HealthReport
+from yaddd.shared.presentation.health import report_payload
 
 from app.application.commands import PlaceOrder
 from app.application.dto import OrderDTO, OrderPayloadKey
-from app.application.health import HealthReport
 from app.composition import (
     Container,
     build_command_bus,
@@ -94,7 +95,7 @@ class WorkerCli(CliCommand):
     async def _health(self, args: argparse.Namespace, container: Container) -> int:
         """Print the health report and fail when the process is not ready."""
         report: HealthReport = await container.probe.report()
-        print(json.dumps(report.to_payload(), indent=2))
+        print(json.dumps(report_payload(report), indent=2))
         return 0 if report.ready else 1
 
     async def _place_order(self, args: argparse.Namespace, container: Container) -> int:

@@ -8,6 +8,7 @@ being caught route by route: a route that raises ``EntityNotFoundError`` gets a
 import logging
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from typing import Final
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -24,14 +25,23 @@ from yaddd import (
 )
 
 from app.composition import Container, build_command_bus, configure_logging
-from app.presentation.api.constants import ApiTitle, ErrorPayloadKey
 from app.presentation.api.health import build_health_router
 from app.presentation.api.orders import build_orders_router
+from app.presentation.api.schemas import ErrorResponse
 
 
 __all__ = ["create_app"]
 
 logger = logging.getLogger(__name__)
+
+API_VERSION: Final = "0.2.0"
+"""Version of the API document."""
+
+API_DESCRIPTION: Final = "Orders API generated from a yaddd-domain skeleton."
+"""Description of the API document."""
+
+API_TITLE_SUFFIX: Final = " API"
+"""Suffix appended to the application name to form the API title."""
 
 NOT_FOUND, CONFLICT, UNPROCESSABLE, UNAVAILABLE, SERVER_ERROR = 404, 409, 422, 503, 500
 
@@ -63,9 +73,9 @@ def create_app(container: Container) -> FastAPI:
             logger.info("api stopped")
 
     app = FastAPI(
-        title=f"{container.settings.app_name}{ApiTitle.API_SUFFIX}",
-        version=ApiTitle.VERSION,
-        description=ApiTitle.ORDERS_API_DESCRIPTION,
+        title=f"{container.settings.app_name}{API_TITLE_SUFFIX}",
+        version=API_VERSION,
+        description=API_DESCRIPTION,
         lifespan=lifespan,
     )
 
@@ -82,9 +92,7 @@ def _error_handler(code: int) -> ExceptionHandler:
 
     async def handler(request: Request, exc: Exception) -> JSONResponse:
         logger.warning("%s rejected %s %s: %s", type(exc).__name__, request.method, request.url.path, exc)
-        return JSONResponse(
-            status_code=code,
-            content={ErrorPayloadKey.CODE: type(exc).__name__, ErrorPayloadKey.MESSAGE: str(exc)},
-        )
+        body = ErrorResponse(code=type(exc).__name__, message=str(exc))
+        return JSONResponse(status_code=code, content=body.model_dump())
 
     return handler

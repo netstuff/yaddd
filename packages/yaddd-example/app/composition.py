@@ -15,11 +15,12 @@ from dataclasses import dataclass
 from faststream.redis import RedisBroker
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 from yaddd import Command, CommandBus, HandlerNotFoundError
+from yaddd.shared.application.health import CompositeHealthProbe, HealthProbe, LivenessProbe
+from yaddd_sqlalchemy import DatabaseCheck
 
 from app.application.commands import MarkOrderPaid, PlaceOrder
 from app.application.dto import OrderDTO
 from app.application.handlers import MarkOrderPaidHandler, PlaceOrderHandler
-from app.application.health import HealthProbe
 from app.application.mappers import OrderMapper
 from app.application.notifications import NotificationSender
 from app.application.projections import OrderPlacedProjector
@@ -31,7 +32,7 @@ from app.infrastructure.config.logging import configure_logging
 from app.infrastructure.config.settings import Settings, get_settings
 from app.infrastructure.database.read_models import SqlOrderPlacementRepository
 from app.infrastructure.database.uow import create_schema, drop_schema, make_uow_factory
-from app.infrastructure.health import BrokerCheck, CompositeHealthProbe, DatabaseCheck, LivenessProbe
+from app.infrastructure.health import BrokerCheck
 from app.infrastructure.messaging.broker import make_broker
 from app.infrastructure.messaging.publisher import BrokerEventPublisher
 

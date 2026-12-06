@@ -14,16 +14,17 @@ from faststream.redis import RedisBroker, TestRedisBroker
 from httpx import ASGITransport, AsyncClient
 from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncEngine
+from yaddd.shared.application.health import ProbeStatus
+from yaddd_sqlalchemy import DATABASE_CHECK_NAME
 
 from app.application.dto import OrderPlacement
-from app.application.health import ProbeStatus
 from app.application.messaging import EnvelopeKey, EventEnvelope
 from app.application.projections import OrderPlacedProjector
 from app.composition import build_container
 from app.domain.orders.events import OrderPaid, OrderPlaced
 from app.infrastructure.config.constants import ConfigDefaults
 from app.infrastructure.config.settings import Settings
-from app.infrastructure.health import BROKER_CHECK_NAME, DATABASE_CHECK_NAME
+from app.infrastructure.health import BROKER_CHECK_NAME
 from app.infrastructure.messaging.broker import make_broker
 from app.presentation.worker.broker import build_worker_app
 from app.presentation.worker.constants import WorkerPath

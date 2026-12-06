@@ -44,7 +44,8 @@
         "pydantic",
         "redis",
         "starlette",
-        "uvicorn"
+        "uvicorn",
+        "yaddd_pydantic"
       ]
     },
     "testing": {

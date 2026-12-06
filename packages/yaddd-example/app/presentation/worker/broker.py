@@ -13,6 +13,7 @@ from faststream.asgi import AsgiFastStream, get
 from faststream.asgi.factories.asyncapi.route import AsyncAPIRoute
 from faststream.asgi.response import AsgiResponse, JSONResponse
 from faststream.asgi.types import ASGIApp, Scope
+from yaddd.shared.presentation.health import health_status_code, report_payload
 
 from app.composition import Container, build_container, configure_logging, get_settings
 from app.presentation.worker.constants import WorkerPath, WorkerTitle
@@ -28,17 +29,17 @@ def build_probe_routes(container: Container) -> Sequence[tuple[str, ASGIApp]]:
     @get(description="Report every dependency check")
     async def health(scope: Scope) -> AsgiResponse:
         report = await container.probe.report()
-        return JSONResponse(report.to_payload(), status_code=200 if report.ready else 503)
+        return JSONResponse(report_payload(report), status_code=health_status_code(report))
 
     @get(description="Liveness probe")
     async def live(scope: Scope) -> AsgiResponse:
         report = await container.liveness.report()
-        return JSONResponse(report.to_payload(), status_code=200)
+        return JSONResponse(report_payload(report), status_code=200)
 
     @get(description="Readiness probe")
     async def ready(scope: Scope) -> AsgiResponse:
         report = await container.probe.report()
-        return JSONResponse(report.to_payload(), status_code=200 if report.ready else 503)
+        return JSONResponse(report_payload(report), status_code=health_status_code(report))
 
     return ((WorkerPath.HEALTH, health), (WorkerPath.HEALTH_LIVE, live), (WorkerPath.HEALTH_READY, ready))
 

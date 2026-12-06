@@ -1,13 +1,9 @@
-"""HTTP schemas of the orders API.
+"""Schemas of the orders context: placing an order and reading it back."""
 
-Request bodies speak in value objects: ``PydanticVO`` validates them with the
-same constraints the domain uses, so an invalid reference never reaches a use
-case. Responses are built from DTOs and deliberately narrower than the domain —
-no card token ever leaves the process through this router.
-"""
+from pydantic import Field
+from yaddd_pydantic import PydanticApplicationResponse, PydanticRequestSchema
 
-from pydantic import BaseModel, Field
-
+from app.application.commands import PlaceOrder
 from app.application.dto import OrderDTO
 from app.domain.orders.value_objects import CardToken, Money, OrderReference
 from app.presentation.api.constants import OrderFieldDescription
@@ -16,15 +12,23 @@ from app.presentation.api.constants import OrderFieldDescription
 __all__ = ["OrderResponse", "PlaceOrderRequest"]
 
 
-class PlaceOrderRequest(BaseModel):
+class PlaceOrderRequest(PydanticRequestSchema[PlaceOrder]):
     """Payload of ``POST /orders``."""
 
     reference: OrderReference = Field(description=OrderFieldDescription.REFERENCE)
     total: Money = Field(description=OrderFieldDescription.TOTAL)
     card_token: CardToken | None = Field(default=None, description=OrderFieldDescription.CARD_TOKEN)
 
+    def to_message(self) -> PlaceOrder:
+        """Unwrap the validated value objects into a flat command."""
+        return PlaceOrder(
+            reference=self.reference.value,
+            total=self.total.value,
+            card_token=self.card_token.value if self.card_token is not None else None,
+        )
 
-class OrderResponse(BaseModel):
+
+class OrderResponse(PydanticApplicationResponse[OrderDTO]):
     """Current state of an order as served over HTTP."""
 
     order_id: str = Field(description=OrderFieldDescription.ORDER_ID)

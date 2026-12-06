@@ -637,17 +637,17 @@ wheels = [
 
 [[package]]
 name = "yaddd"
-version = "0.5.0"
+version = "0.6.0"
 source = { editable = "../yaddd" }
 
 [[package]]
 name = "yaddd-agents"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "../yaddd-agents" }
 
 [[package]]
 name = "yaddd-example"
-version = "0.3.1"
+version = "0.4.0"
 source = { editable = "." }
 dependencies = [
     { name = "aiosqlite" },
@@ -726,7 +726,7 @@ typechecking = [
 
 [[package]]
 name = "yaddd-pydantic"
-version = "0.2.1"
+version = "0.3.0"
 source = { editable = "../yaddd-pydantic" }
 dependencies = [
     { name = "pydantic" },
@@ -741,7 +741,7 @@ requires-dist = [
 
 [[package]]
 name = "yaddd-sqlalchemy"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "../yaddd-sqlalchemy" }
 dependencies = [
     { name = "sqlalchemy", extra = ["asyncio"] },

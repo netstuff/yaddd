@@ -1,4 +1,4 @@
-"""Uniform error body of the HTTP API."""
+"""Schemas of the error context: the uniform failure body of this API."""
 
 from pydantic import BaseModel, Field
 

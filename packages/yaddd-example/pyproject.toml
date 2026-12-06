@@ -4,7 +4,7 @@
 
 [project]
 name = "yaddd-example"
-version = "0.3.1"
+version = "0.4.0"
 description = "Web application skeleton built on yaddd, yaddd-sqlalchemy and yaddd-pydantic."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -25,9 +25,9 @@ dependencies = [
     # sqlite is the default database: the driver is a runtime dependency,
     # not a test one, so the Docker image works with no services.
     "aiosqlite>=0.20",
-    "yaddd>=0.5",
-    "yaddd-pydantic>=0.2",
-    "yaddd-sqlalchemy>=0.2",
+    "yaddd>=0.6",
+    "yaddd-pydantic>=0.3",
+    "yaddd-sqlalchemy>=0.3",
     "fastapi>=0.115",
     "faststream[redis]>=0.6",
     "pydantic>=2.10",
@@ -47,7 +47,7 @@ dev = [
     "httpx>=0.27",
     "pytest>=8",
     "pytest-asyncio>=0.24",
-    "yaddd-agents>=0.1",
+    "yaddd-agents>=0.2",
 ]
 linting = [
     "ruff>=0.8",

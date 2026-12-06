@@ -12,10 +12,10 @@ from uuid import UUID
 from fastapi import APIRouter, Path, status
 from yaddd import Command, CommandBus
 
-from app.application.commands import MarkOrderPaid, PlaceOrder
+from app.application.commands import MarkOrderPaid
 from app.application.dto import OrderDTO
-from app.presentation.api.constants import ApiPath, ApiSummary, ApiTag, OrderPathParam
-from app.presentation.api.schemas.orders import OrderResponse, PlaceOrderRequest
+from app.presentation.api.constants import ApiSummary, ApiTag, OrderFieldDescription
+from app.presentation.api.schemas import OrderResponse, PlaceOrderRequest
 
 
 __all__ = ["build_orders_router"]
@@ -23,23 +23,16 @@ __all__ = ["build_orders_router"]
 
 def build_orders_router(bus: CommandBus[Command, OrderDTO]) -> APIRouter:
     """Build the orders router bound to the given command bus."""
-    router = APIRouter(prefix=ApiPath.ORDERS_PREFIX, tags=[ApiTag.ORDERS])
+    router = APIRouter(prefix="/orders", tags=[ApiTag.ORDERS])
 
     @router.post("", response_model=OrderResponse, status_code=status.HTTP_201_CREATED, summary=ApiSummary.PLACE_ORDER)
     async def place_order(payload: PlaceOrderRequest) -> OrderResponse:
         """Register a new order and accept it."""
-        dto = await bus.dispatch(
-            PlaceOrder(
-                reference=payload.reference.value,
-                total=payload.total.value,
-                card_token=payload.card_token.value if payload.card_token is not None else None,
-            )
-        )
-        return OrderResponse.from_dto(dto)
+        return OrderResponse.from_dto(await bus.dispatch(payload.to_message()))
 
-    @router.post(f"/{{{OrderPathParam.ORDER_ID}}}/pay", response_model=OrderResponse, summary=ApiSummary.PAY_ORDER)
+    @router.post("/{order_id}/pay", response_model=OrderResponse, summary=ApiSummary.PAY_ORDER)
     async def mark_paid(
-        order_id: Annotated[UUID, Path(description=OrderPathParam.DESCRIPTION)],
+        order_id: Annotated[UUID, Path(description=OrderFieldDescription.ORDER_ID)],
     ) -> OrderResponse:
         """Settle a placed order; 409 while it is not placed yet."""
         return OrderResponse.from_dto(await bus.dispatch(MarkOrderPaid(order_id=order_id)))
