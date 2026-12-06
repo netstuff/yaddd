@@ -372,6 +372,75 @@ class TestLayerPolicy:
 
         assert violations == []
 
+    def test_dotted_third_party_entry_allows_exact_module(self, tmp_path: Path) -> None:
+        path = _tmp_file(
+            tmp_path,
+            "apps/orders/src/orders/application/sessions.py",
+            "from sqlalchemy.ext.asyncio import AsyncSession\n",
+        )
+        policy = {
+            "application": LayerPolicy(
+                imports=frozenset({"domain", "application"}),
+                third_party=frozenset({"sqlalchemy.ext.asyncio"}),
+            )
+        }
+
+        violations = LayerIsolationChecker(policy).check(path, path.read_text())
+
+        assert violations == []
+
+    def test_dotted_third_party_entry_allows_submodules(self, tmp_path: Path) -> None:
+        path = _tmp_file(
+            tmp_path,
+            "apps/orders/src/orders/application/sessions.py",
+            "from sqlalchemy.ext.asyncio.session import AsyncSession\n",
+        )
+        policy = {
+            "application": LayerPolicy(
+                imports=frozenset({"domain", "application"}),
+                third_party=frozenset({"sqlalchemy.ext.asyncio"}),
+            )
+        }
+
+        violations = LayerIsolationChecker(policy).check(path, path.read_text())
+
+        assert violations == []
+
+    def test_dotted_third_party_entry_does_not_allow_parent_package(self, tmp_path: Path) -> None:
+        path = _tmp_file(
+            tmp_path,
+            "apps/orders/src/orders/application/service.py",
+            "import sqlalchemy\n",
+        )
+        policy = {
+            "application": LayerPolicy(
+                imports=frozenset({"domain", "application"}),
+                third_party=frozenset({"sqlalchemy.ext.asyncio"}),
+            )
+        }
+
+        violations = LayerIsolationChecker(policy).check(path, path.read_text())
+
+        assert len(violations) == 1
+        assert violations[0].code == "YDDD004"
+
+    def test_top_level_third_party_entry_allows_submodules(self, tmp_path: Path) -> None:
+        path = _tmp_file(
+            tmp_path,
+            "apps/orders/src/orders/presentation/router.py",
+            "from fastapi.responses import JSONResponse\n",
+        )
+        policy = {
+            "presentation": LayerPolicy(
+                imports=frozenset({"domain", "application", "presentation"}),
+                third_party=frozenset({"fastapi"}),
+            )
+        }
+
+        violations = LayerIsolationChecker(policy).check(path, path.read_text())
+
+        assert violations == []
+
 
 class TestAggregateMutationChecker:
     def test_mutation_outside_aggregate(self, tmp_path: Path) -> None:

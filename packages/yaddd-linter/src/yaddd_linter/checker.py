@@ -34,6 +34,16 @@ _STDLIB_NAMES: frozenset[str] = frozenset(sys.stdlib_module_names)
 _DOMAIN_ALLOWED_THIRD_PARTY: frozenset[str] = frozenset({"pydantic", "yaddd_pydantic"})
 
 
+def _matches_third_party(module_name: str, allowed: frozenset[str]) -> bool:
+    """Return True when the module matches an allowed entry or its dotted prefix.
+
+    Top-level entries cover their submodules (``fastapi`` allows
+    ``fastapi.responses``); dotted entries sanction exactly that seam
+    (``sqlalchemy.ext.asyncio`` allows itself and below, but not ``sqlalchemy``).
+    """
+    return any(module_name == entry or module_name.startswith(f"{entry}.") for entry in allowed)
+
+
 def _is_stdlib(module_name: str) -> bool:
     """Return True if the module is part of the Python standard library."""
     top = module_name.split(".")[0]
@@ -277,9 +287,9 @@ class LayerIsolationChecker(Rule):
         """Return True when a third-party import is allowed in the layer."""
         policy = self._layers.get(current_layer.name)
         if policy is not None:
-            return module.split(".")[0] in policy.third_party
+            return _matches_third_party(module, policy.third_party)
         if current_layer.name == "domain":
-            return module.split(".")[0] in _DOMAIN_ALLOWED_THIRD_PARTY
+            return _matches_third_party(module, _DOMAIN_ALLOWED_THIRD_PARTY)
         return True
 
 

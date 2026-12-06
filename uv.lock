@@ -623,7 +623,7 @@ source = { editable = "packages/yaddd-agents" }
 
 [[package]]
 name = "yaddd-linter"
-version = "0.3.1"
+version = "0.3.2"
 source = { editable = "packages/yaddd-linter" }
 dependencies = [
     { name = "pygls" },
