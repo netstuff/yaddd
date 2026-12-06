@@ -1,6 +1,6 @@
 # Pydantic value objects
 
-Additive to the base domain rules. This pack relaxes exactly one import rule:
+Additive to the base domain rules. This pack relaxes the domain import rule:
 the domain may use `pydantic` and `yaddd_pydantic`.
 
 - **Subclass `PydanticVO`** for value objects that double as request and column

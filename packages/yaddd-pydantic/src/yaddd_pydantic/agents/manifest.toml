@@ -1,11 +1,17 @@
 schema = 1
 name = "yaddd-pydantic"
-version = "0.2.1"
+version = "0.3.0"
 
 [[relaxes]]
 rule = "IMPORTS_DOMAIN"
 allow_add = ["pydantic", "yaddd_pydantic"]
 reason = "PydanticVO is the sanctioned value-object base, and pydantic.Field declares its constraints."
+when = { dependency = "yaddd-pydantic", specifier = ">=0.1" }
+
+[[relaxes]]
+rule = "IMPORTS_PRESENTATION"
+allow_add = ["yaddd_pydantic"]
+reason = "PydanticRequestSchema and PydanticApplicationResponse are the sanctioned presentation schema bases."
 when = { dependency = "yaddd-pydantic", specifier = ">=0.1" }
 
 [rules.PYDANTIC_VO]
@@ -24,6 +30,11 @@ kind = "guidance"
 doc = "rules/infrastructure.md"
 
 [rules.PYDANTIC_FIELD_DESCRIPTION_PRESENTATION]
+layer = "presentation"
+kind = "guidance"
+doc = "rules/presentation.md"
+
+[rules.PYDANTIC_SCHEMAS]
 layer = "presentation"
 kind = "guidance"
 doc = "rules/presentation.md"
