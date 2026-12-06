@@ -1,6 +1,6 @@
 schema = 1
 name = "base"
-version = "0.1.0"
+version = "0.1.1"
 core = "rules/core.md"
 
 [rules.IMPORTS_DOMAIN]

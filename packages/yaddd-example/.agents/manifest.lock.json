@@ -20,14 +20,14 @@
   },
   "packs": [
     {
-      "manifest_sha256": "dcde36adf9e1bb264874bbb983e0f4555cc9be51128a437fe8a2ba0514d17a46",
+      "manifest_sha256": "d25ba303d5edd6f6903e79735df4e17e7c69c9980185ec21200ad4371e777628",
       "name": "base",
-      "version": "0.1.0"
+      "version": "0.1.1"
     },
     {
-      "manifest_sha256": "76ca051e66c3f7c88b264c51e7add0adce5f2dce65d0b6e10bf5d681eb78ba3a",
+      "manifest_sha256": "e6e547cf89999967d389d6cb9616b9d8b10dce282596f398cd7c64a78df7e5a9",
       "name": "yaddd-pydantic",
-      "version": "0.3.0"
+      "version": "0.3.1"
     },
     {
       "manifest_sha256": "2456aa31cb6c4dcb58866b0bf851d268ccb396336b05dac46ca08448f3929926",
