@@ -38,6 +38,22 @@ wiring goes there, nowhere else.
 | `tests/` | Unit, integration and contract tests; shared fixtures |
 | composition | Container and command-bus wiring |
 
+## Module decomposition
+
+- **Split by context first, by role second.** Code serving one slice lives
+  in one module or package named after that slice: `schemas/orders.py` and
+  `schemas/health.py`, not a single `schemas.py` for every context.
+- **The docstring test.** A module docstring describes one responsibility.
+  If it needs "and" to stay truthful, the module is two modules.
+- **Stay under the size limits.** Aim for at most ~300 lines and ~10 public
+  names per module. Crossing either limit is a signal to split by context —
+  never by sequence (`orders2.py`) and never mid-concept (`YDDD010`).
+- **No grab-bag modules.** `utils.py`, `helpers.py`, `common.py`, `misc.py`
+  are forbidden. A shared concept gets a named module close to the concept
+  it serves (`shared/dataclasses.py`), not a junk drawer (`YDDD010`).
+- **Do not over-split.** A module groups what changes together. A package
+  wrapping a single file, or one-function modules, are noise, not structure.
+
 ## Adding or changing a slice
 
 1. `domain/<slice>/` — aggregate, VOs, events, rules, repository port.
