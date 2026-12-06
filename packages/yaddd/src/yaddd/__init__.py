@@ -91,10 +91,12 @@ from yaddd.infrastructure import (
     ReadModelRepository,
 )
 from yaddd.presentation import (
+    ApplicationResponse,
     CliCommand,
     HttpHandler,
     HttpRequest,
     HttpResponse,
+    RequestSchema,
     Resolver,
 )
 from yaddd.shared.specification import Specification
@@ -104,6 +106,7 @@ __all__ = [
     "AggregateRoot",
     "AnyStrValueObject",
     "ApplicationError",
+    "ApplicationResponse",
     "ApplicationService",
     "Argument",
     "BaseTransaction",
@@ -159,6 +162,7 @@ __all__ = [
     "ReadModel",
     "ReadModelRepository",
     "Repository",
+    "RequestSchema",
     "Resolver",
     "Scenario",
     "ScenarioCycleError",
