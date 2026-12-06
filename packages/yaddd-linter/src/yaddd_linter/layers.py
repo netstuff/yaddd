@@ -88,41 +88,30 @@ def layer_from_module(module_name: str) -> Layer:
 
     Any ``<package>.<layer>.…`` module is recognised, not only ``yaddd.…``, so
     applications built on yaddd (``app.domain.orders``, …) get the same layer
-    isolation rules. A bare ``<layer>`` module (relative imports such as
-    ``from .domain import …`` resolving to ``domain``) is recognised too.
+    isolation rules. Slice-first layouts (``app.<slice>.<layer>.…``) are
+    recognised too: the layer is the first segment named after a layer at any
+    depth. A bare ``<layer>`` module (relative imports such as
+    ``from .domain import …`` resolving to ``domain``) is recognised as well.
     """
     if module_name.startswith("yaddd_sqlalchemy") or module_name.startswith("yaddd_pydantic"):
         return INFRASTRUCTURE
 
-    parts = module_name.split(".")
-    for candidate in parts[1:2] + parts[:1]:
-        if candidate == "domain":
-            return DOMAIN
-        if candidate == "application":
-            return APPLICATION
-        if candidate == "infrastructure":
-            return INFRASTRUCTURE
-        if candidate == "presentation":
-            return PRESENTATION
+    for part in module_name.split("."):
+        layer = LAYER_BY_NAME.get(part)
+        if layer is not None:
+            return layer
     return UNKNOWN
 
 
-def package_root_from_path(path: Path) -> str | None:
-    """Return the module root that owns ``path``.
+def is_first_party_path(path: Path, module_name: str) -> bool:
+    """Return True when ``module_name`` resolves into the project owning ``path``.
 
-    That is the directory directly above the layer directory — ``app`` for
-    ``app/domain/mod.py``, ``yaddd`` for ``packages/yaddd/src/yaddd/domain/mod.py``
-    — so first-party imports (``app.domain.…``) are told apart from third-party
-    ones. Files below ``src`` but without a package directory
-    (``src/domain/mod.py``) import as ``domain.…``: the layer directory itself
-    is the module root. For files outside any layer directory the first
-    directory below the import root is returned as a best-effort guess.
+    The top-level package of a first-party import is always one of the
+    directories containing the importing file: ``app`` for both
+    ``app/domain/mod.py`` and the slice-first ``app/orders/domain/mod.py``,
+    ``orders`` for ``packages/orders/src/orders/domain/mod.py``. Checking the
+    file's own ancestors works for relative and absolute paths alike and does
+    not require locating the project root, which a bare path cannot reveal.
     """
-    parts = list(path.parts)
-    directories = _directories_below_import_root(parts)
-    for idx, name in enumerate(directories):
-        if name in LAYER_BY_NAME:
-            if idx == 0:
-                return name
-            return directories[idx - 1]
-    return directories[0] if directories else None
+    top = module_name.split(".")[0]
+    return any(parent.name == top for parent in path.parents)

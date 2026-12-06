@@ -230,6 +230,87 @@ class TestLayerIsolationChecker:
 
         assert violations == []
 
+    def test_slice_first_layout_own_package_is_first_party(self, tmp_path: Path) -> None:
+        path = _tmp_file(
+            tmp_path,
+            "app/orders/domain/order.py",
+            "from app.orders.domain.value_objects import Money\n",
+        )
+
+        violations = LayerIsolationChecker().check(path, path.read_text())
+
+        assert violations == []
+
+    def test_slice_first_layout_domain_imports_application(self, tmp_path: Path) -> None:
+        path = _tmp_file(
+            tmp_path,
+            "app/orders/domain/order.py",
+            "from app.orders.application.commands import CreateOrder\n",
+        )
+
+        violations = LayerIsolationChecker().check(path, path.read_text())
+
+        assert len(violations) == 1
+        assert violations[0].code == "YDDD003"
+
+    def test_slice_first_layout_domain_imports_other_slice_domain(self, tmp_path: Path) -> None:
+        path = _tmp_file(
+            tmp_path,
+            "app/orders/domain/order.py",
+            "from app.billing.domain.invoice import Invoice\n",
+        )
+
+        violations = LayerIsolationChecker().check(path, path.read_text())
+
+        assert violations == []
+
+    def test_slice_first_layout_domain_imports_other_slice_application(self, tmp_path: Path) -> None:
+        path = _tmp_file(
+            tmp_path,
+            "app/orders/domain/order.py",
+            "from app.billing.application.commands import IssueInvoice\n",
+        )
+
+        violations = LayerIsolationChecker().check(path, path.read_text())
+
+        assert len(violations) == 1
+        assert violations[0].code == "YDDD003"
+
+    def test_slice_first_layout_domain_imports_third_party(self, tmp_path: Path) -> None:
+        path = _tmp_file(
+            tmp_path,
+            "app/orders/domain/order.py",
+            "import sqlalchemy\n",
+        )
+
+        violations = LayerIsolationChecker().check(path, path.read_text())
+
+        assert len(violations) == 1
+        assert violations[0].code == "YDDD004"
+
+    def test_slice_first_layout_application_imports_domain(self, tmp_path: Path) -> None:
+        path = _tmp_file(
+            tmp_path,
+            "app/orders/application/service.py",
+            "from app.orders.domain.order import Order\n",
+        )
+
+        violations = LayerIsolationChecker().check(path, path.read_text())
+
+        assert violations == []
+
+    def test_slice_first_src_layout_is_recognised(self, tmp_path: Path) -> None:
+        path = _tmp_file(
+            tmp_path,
+            "src/app/orders/domain/order.py",
+            "from app.orders.application.commands import CreateOrder\n",
+        )
+
+        violations = LayerIsolationChecker().check(path, path.read_text())
+
+        assert len(violations) == 1
+        assert violations[0].code == "YDDD003"
+
 
 class TestLayerPolicy:
     def test_application_third_party_denied_with_policy(self, tmp_path: Path) -> None:

@@ -18,9 +18,9 @@ from yaddd_linter.layers import (
     TESTING,
     UNKNOWN,
     Layer,
+    is_first_party_path,
     layer_from_module,
     layer_from_path,
-    package_root_from_path,
 )
 from yaddd_linter.rules import Rule, Violation
 
@@ -53,17 +53,18 @@ def _is_test_first_party(path: Path, module_name: str) -> bool:
     return (root / top).is_dir()
 
 
-def _is_first_party(module_name: str, package_root: str | None = None) -> bool:
+def _is_first_party(path: Path, module_name: str) -> bool:
     """Return True if the module belongs to the project being linted.
 
-    ``yaddd`` itself and every module under the project's own module root
-    (``app`` in a flat layout, ``src/<package>`` in a src layout) count as
-    first-party; anything else (including third-party packages) does not.
+    ``yaddd`` itself and every module whose top-level package contains the
+    importing file (``app`` in flat and slice-first layouts, ``src/<package>``
+    in a src layout) count as first-party; anything else (including
+    third-party packages) does not.
     """
     top = module_name.split(".")[0]
     if top == "yaddd":
         return True
-    return package_root is not None and top == package_root
+    return is_first_party_path(path, module_name)
 
 
 def _plugin_name(path: Path) -> str | None:
@@ -237,8 +238,7 @@ class LayerIsolationChecker(Rule):
                 )
             ]
 
-        package_root = package_root_from_path(path)
-        if not _is_first_party(module, package_root) and not _is_test_first_party(path, module):
+        if not _is_first_party(path, module) and not _is_test_first_party(path, module):
             if self._third_party_allowed(current_layer, module):
                 return []
             return [
