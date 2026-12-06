@@ -3,9 +3,10 @@
 Additive to the base domain rules. This pack relaxes the domain import rule:
 the domain may use `pydantic` and `yaddd_pydantic`.
 
-- **Subclass `PydanticVO`** for value objects that double as request and column
-  types. It is the sanctioned base, so validation runs on the way in and on the
-  way out.
+- **Overrides the base value-object rule.** Value objects subclass
+  `PydanticVO` instead of the `yaddd.domain.value_object.*` bases. It is the
+  sanctioned base for value objects that double as request and column types,
+  so validation runs on the way in and on the way out.
 - **Declare constraints with `pydantic.Field`** on the VO's fields rather than
   duplicating validation in schemas or adapters.
 - **Every `BaseModel` attribute is declared with `pydantic.Field` and a

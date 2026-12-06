@@ -15,6 +15,14 @@ Additive to the core rules. Never relaxes core rules; on conflict, core wins.
   inherits `yaddd.AggregateRoot`, an entity inherits `yaddd.Entity` — never a
   bare `@dataclass`. The bases wire in invariant checks, identity equality and
   the event stream; a plain dataclass silently skips all three (`YDDD006`).
+- **Value objects subclass the `yaddd.domain.value_object` bases.** A
+  composite value object inherits `yaddd.domain.value_object.ValueObject`; a
+  scalar wrapper inherits the matching typed base from
+  `yaddd.domain.value_object.base_types` (`StringValueObject`,
+  `IntValueObject`, `DecimalValueObject`, …) — never a bare `@dataclass` or a
+  raw `str`/`int`. The bases wire in validate-on-init and value equality; a
+  plain dataclass silently skips both. An active extension pack may replace
+  these bases with its own sanctioned VO base.
 - **Business-rule names are imperative.** A rule describes the constraint that
   must hold: `TotalMustBePositive` or `OrderMustBePlaced`, never
   `PositiveTotal` or `PlacedOnly`. A rule is a small object with
