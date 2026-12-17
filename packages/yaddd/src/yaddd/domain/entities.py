@@ -1,7 +1,10 @@
 """Domain entities and aggregate roots."""
 
+from collections.abc import Callable
 from dataclasses import asdict
-from typing import Any, ClassVar, cast
+from functools import wraps
+from inspect import iscoroutinefunction
+from typing import Any, ClassVar, Literal, cast
 from uuid import UUID
 
 from yaddd.domain.events import DomainEvent
@@ -10,9 +13,102 @@ from yaddd.exceptions import InvariantViolationError
 from yaddd.shared.dataclasses import DataclassMixin
 
 
-__all__ = ["AggregateRoot", "Entity", "PrimaryKey"]
+__all__ = ["AggregateRoot", "Entity", "PrimaryKey", "check", "invariants"]
 
 type PrimaryKey = UUID | int | str
+
+
+def _ensure_rules(rules: tuple[BusinessRule[Any], ...]) -> tuple[BusinessRule[Any], ...]:
+    if not rules:
+        raise ValueError("at least one business rule is required")
+    return rules
+
+
+def invariants[T: type["Entity"]](*rules: BusinessRule[Any]) -> Callable[[T], T]:
+    """Declare entity/aggregate invariants as a class decorator.
+
+    Use instead of assigning ``INVARIANTS`` directly. The rules are checked
+    after construction (via ``Entity.__post_init__``); a violated invariant
+    raises :class:`~yaddd.exceptions.InvariantViolationError`.
+
+    Example:
+        @invariants(total_must_be_positive)
+        class Order(AggregateRoot):
+            id: UUID
+            total: int
+    """
+    validated = _ensure_rules(rules)
+
+    def decorator(cls: T) -> T:
+        cls.INVARIANTS = validated
+        return cls
+
+    return decorator
+
+
+def check[**P, R](
+    *rules: BusinessRule[Any],
+    when: Literal["before", "after"] = "before",
+) -> Callable[[Callable[P, R]], Callable[P, R]]:
+    """Check business rules before or after executing an entity method.
+
+    By default rules are checked before the method runs (``when="before"``).
+    With ``when="after"``, the method runs first and then rules are checked
+    against ``self`` — useful for post-conditions.
+
+    If a rule is violated, its :meth:`~yaddd.domain.rules.BusinessRule.check`
+    raises :class:`~yaddd.exceptions.BusinessRuleViolationError`.
+
+    Example:
+        class Order(AggregateRoot):
+            id: UUID
+            status: str
+
+            @check(NotCancelled())
+            def ship(self) -> None:
+                self.status = "shipped"
+
+            @check(HasPositiveTotal(), when="after")
+            def recalculate(self) -> None:
+                ...
+    """
+    validated = _ensure_rules(rules)
+    if when not in ("before", "after"):
+        raise ValueError("check() when must be 'before' or 'after'")
+
+    def _run_checks(args: tuple[Any, ...]) -> None:
+        self = cast("Entity", args[0]) if args else None
+        if self is None:
+            raise TypeError("@check can be used only on Entity instance methods")
+        for rule in validated:
+            rule.check(self)
+
+    def decorator(method: Callable[P, R]) -> Callable[P, R]:
+        if iscoroutinefunction(method):
+
+            @wraps(method)
+            async def async_wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+                if when == "before":
+                    _run_checks(args)
+                result = await cast(Any, method)(*args, **kwargs)
+                if when == "after":
+                    _run_checks(args)
+                return cast(R, result)
+
+            return cast(Callable[P, R], async_wrapper)
+
+        @wraps(method)
+        def wrapper(*args: P.args, **kwargs: P.kwargs) -> R:
+            if when == "before":
+                _run_checks(args)
+            result = method(*args, **kwargs)
+            if when == "after":
+                _run_checks(args)
+            return result
+
+        return wrapper
+
+    return decorator
 
 
 class Entity(DataclassMixin):
@@ -27,8 +123,9 @@ class Entity(DataclassMixin):
             id: UUID
             name: str
 
-    ``INVARIANTS`` holds self-consistency rules checked after construction;
-    put aggregate-wide rules on the aggregate root instead.
+    Invariants are self-consistency rules checked after construction. Declare
+    them with the :func:`invariants` class decorator (or by assigning
+    ``INVARIANTS`` directly); put aggregate-wide rules on the aggregate root.
 
     If a subclass defines its own ``__post_init__``, it must call
     ``super().__post_init__()`` to keep the invariant check.
@@ -58,7 +155,7 @@ class Entity(DataclassMixin):
     def check_invariants(self) -> None:
         """Raise :class:`InvariantViolationError` if any invariant is violated."""
         for rule in self.INVARIANTS:
-            if not rule.is_satisfied_by(self):
+            if not rule(self):
                 raise InvariantViolationError(f"Invariant violated: {rule}")
 
 

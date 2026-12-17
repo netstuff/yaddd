@@ -3,15 +3,15 @@
 __all__ = [
     "PlaceOrderArg",
     "WorkerCliKey",
-    "WorkerCommand",
-    "WorkerError",
+    "WorkerSubcommand",
+    "WorkerErrorMessages",
     "WorkerLogMessage",
     "WorkerPath",
     "WorkerTitle",
 ]
 
 
-class WorkerCommand:
+class WorkerSubcommand:
     """Subcommands of the worker CLI."""
 
     MIGRATE = "migrate"
@@ -65,7 +65,7 @@ class WorkerLogMessage:
     COLLECTED = "collected %s event(s)"
 
 
-class WorkerError:
+class WorkerErrorMessages:
     """Error messages of the worker CLI."""
 
     DUPLICATE_UNIQUE_VALUE = "a record with the same unique value already exists"

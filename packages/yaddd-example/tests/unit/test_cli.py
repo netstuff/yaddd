@@ -24,7 +24,7 @@ from app.infrastructure.database.models import orders_table
 from app.infrastructure.database.uow import drop_schema
 from app.infrastructure.health import BROKER_CHECK_NAME
 from app.presentation.worker.cli import WorkerCli, build_parser
-from app.presentation.worker.constants import WorkerCommand, WorkerError
+from app.presentation.worker.constants import WorkerSubcommand, WorkerErrorMessages
 from app.presentation.worker.drain import decode_payload, drain_events
 from tests.shared.constants import (
     TEST_BROKER_CHANNEL,
@@ -57,11 +57,11 @@ def test_parser_rejects_an_unknown_command() -> None:
 
 def test_place_order_requires_a_reference() -> None:
     with pytest.raises(SystemExit):
-        build_parser().parse_args([WorkerCommand.PLACE_ORDER, "--total", str(TEST_TOTAL)])
+        build_parser().parse_args([WorkerSubcommand.PLACE_ORDER, "--total", str(TEST_TOTAL)])
 
 
 def test_drain_defaults_to_five_seconds() -> None:
-    assert build_parser().parse_args([WorkerCommand.DRAIN]).seconds == 5.0
+    assert build_parser().parse_args([WorkerSubcommand.DRAIN]).seconds == 5.0
 
 
 def test_migrate_creates_the_schema(
@@ -71,25 +71,25 @@ def test_migrate_creates_the_schema(
 ) -> None:
     asyncio.run(drop_schema(engine))
 
-    assert WorkerCli(container).run([WorkerCommand.MIGRATE]) == 0
+    assert WorkerCli(container).run([WorkerSubcommand.MIGRATE]) == 0
     assert table_exists(session_maker)
 
 
 def test_migrate_is_idempotent(container: Container, session_maker: async_sessionmaker[AsyncSession]) -> None:
-    assert WorkerCli(container).run([WorkerCommand.MIGRATE]) == 0
-    assert WorkerCli(container).run([WorkerCommand.MIGRATE]) == 0
+    assert WorkerCli(container).run([WorkerSubcommand.MIGRATE]) == 0
+    assert WorkerCli(container).run([WorkerSubcommand.MIGRATE]) == 0
     assert table_exists(session_maker)
 
 
 def test_drop_all_removes_the_schema(container: Container, session_maker: async_sessionmaker[AsyncSession]) -> None:
-    WorkerCli(container).run([WorkerCommand.MIGRATE])
+    WorkerCli(container).run([WorkerSubcommand.MIGRATE])
 
-    assert WorkerCli(container).run([WorkerCommand.DROP_ALL]) == 0
+    assert WorkerCli(container).run([WorkerSubcommand.DROP_ALL]) == 0
     assert not table_exists(session_maker)
 
 
 def test_health_exits_nonzero_when_not_ready(container: Container, capsys: pytest.CaptureFixture[str]) -> None:
-    code = WorkerCli(container).run([WorkerCommand.HEALTH])
+    code = WorkerCli(container).run([WorkerSubcommand.HEALTH])
 
     payload = json.loads(capsys.readouterr().out)
     assert code == 1
@@ -103,7 +103,7 @@ def test_place_order_writes_an_order(
     session_maker: async_sessionmaker[AsyncSession],
 ) -> None:
     exit_code = WorkerCli(container).run(
-        [WorkerCommand.PLACE_ORDER, "--reference", TEST_REFERENCE, "--total", str(TEST_TOTAL)]
+        [WorkerSubcommand.PLACE_ORDER, "--reference", TEST_REFERENCE, "--total", str(TEST_TOTAL)]
     )
 
     payload = json.loads(capsys.readouterr().out)
@@ -114,12 +114,12 @@ def test_place_order_writes_an_order(
 
 
 def test_place_order_rejects_a_malformed_reference(container: Container, capsys: pytest.CaptureFixture[str]) -> None:
-    exit_code = WorkerCli(container).run([WorkerCommand.PLACE_ORDER, "--reference", "nope", "--total", "10"])
+    exit_code = WorkerCli(container).run([WorkerSubcommand.PLACE_ORDER, "--reference", "nope", "--total", "10"])
 
     captured = capsys.readouterr()
     assert exit_code == 1
     assert captured.out == ""
-    assert captured.err.startswith(WorkerError.STDERR_PREFIX)
+    assert captured.err.startswith(WorkerErrorMessages.STDERR_PREFIX)
 
 
 def test_place_order_reports_a_duplicate_reference(
@@ -127,15 +127,15 @@ def test_place_order_reports_a_duplicate_reference(
     capsys: pytest.CaptureFixture[str],
     session_maker: async_sessionmaker[AsyncSession],
 ) -> None:
-    WorkerCli(container).run([WorkerCommand.MIGRATE])
-    WorkerCli(container).run([WorkerCommand.PLACE_ORDER, "--reference", TEST_REFERENCE, "--total", str(TEST_TOTAL)])
+    WorkerCli(container).run([WorkerSubcommand.MIGRATE])
+    WorkerCli(container).run([WorkerSubcommand.PLACE_ORDER, "--reference", TEST_REFERENCE, "--total", str(TEST_TOTAL)])
     capsys.readouterr()
 
-    exit_code = WorkerCli(container).run([WorkerCommand.PLACE_ORDER, "--reference", TEST_REFERENCE, "--total", "500"])
+    exit_code = WorkerCli(container).run([WorkerSubcommand.PLACE_ORDER, "--reference", TEST_REFERENCE, "--total", "500"])
 
     captured = capsys.readouterr()
     assert exit_code == 1
-    assert captured.err == f"{WorkerError.STDERR_PREFIX} {WorkerError.DUPLICATE_UNIQUE_VALUE}\n"
+    assert captured.err == f"{WorkerErrorMessages.STDERR_PREFIX} {WorkerErrorMessages.DUPLICATE_UNIQUE_VALUE}\n"
     assert order_count(session_maker) == 1
 
 

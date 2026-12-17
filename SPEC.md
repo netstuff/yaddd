@@ -179,8 +179,9 @@ class Entity:
 
 - равенство и хеш — по `pk` внутри одного класса;
 - `to_dict() -> dict[str, Any]` — сериализация полей;
-- `INVARIANTS` на уровне сущности — правила **самосогласованности**
-  («количество > 0», «конец периода ≥ начала»); проверяются в
+- инварианты сущности — правила **самосогласованности**
+  («количество > 0», «конец периода ≥ начала»); объявляются декоратором
+  `@invariants(...)` (или напрямую в `INVARIANTS`), проверяются в
   `__post_init__`, нарушение — `InvariantViolationError`;
 - инварианты, охватывающие несколько сущностей, размещаются на корне
   агрегата — размещение правила документирует его область действия;
@@ -200,9 +201,9 @@ class AggregateRoot(Entity):
 
 - наследует механизм инвариантов от `Entity`; на корне размещаются
   инварианты **уровня агрегата** — правила, охватывающие несколько сущностей;
-- `INVARIANTS: ClassVar[tuple[BusinessRule[Any], ...]]` — единственный
-  механизм инвариантов; экспериментальные декораторы `invariants` из
-  прототипа отброшены;
+- инварианты объявляются декоратором `@invariants(*rules)` (он заполняет
+  `INVARIANTS: ClassVar[tuple[BusinessRule[Any], ...]]`); это единый механизм
+  инвариантов;
 - агрегат накапливает доменные события; репозиторий/шина забирает их через
   `pull_events()` после успешного сохранения;
 - все изменения состояния внутри агрегата идут только через корень —
@@ -268,31 +269,44 @@ class Factory[In, T: AggregateRoot](Protocol):
 ### 6.7 Specification
 
 ```python
+type Predicate[C] = Callable[[C], bool]
+
 class Specification[C](ABC):
+    def __call__(self, candidate: C) -> bool: ...      # интерфейс использования
     @abstractmethod
-    def is_satisfied_by(self, candidate: C) -> bool: ...
-    def __and__(self, other: Self) -> Self: ...
-    def __or__(self, other: Self) -> Self: ...
-    def __invert__(self) -> Self: ...
-    def __xor__(self, other: Self) -> Self: ...
+    def matches(self, candidate: C) -> bool: ...      # хук реализации
+    def __and__(self, other: Predicate[C]) -> Specification[C]: ...
+    def __or__(self, other: Predicate[C]) -> Specification[C]: ...
+    def __invert__(self) -> Specification[C]: ...
+    def __xor__(self, other: Predicate[C]) -> Specification[C]: ...
+
+def spec(predicate: Predicate[C]) -> Specification[C]: ...  # и декоратор @spec
 ```
 
-- композиция через операторы `&`, `|`, `~`, `^` (уже реализовано,
-  переносится из `src_old/yaddd/shared/specification.py`);
-- `_AndSpecification`/`_OrSpecification` выравнивают цепочки (and + and
-  сливаются в плоский кортеж).
+- спецификация — callable-предикат: `spec(candidate) -> bool`, удобно для DI/`Depends`,
+  `filter`, `any`, коллбеков;
+- логика реализуется в обычном методе `matches()` (не в магическом `__call__`);
+- для простых случаев — `spec(lambda x: ...)` или `@spec` над функцией;
+- композиция через операторы `&`, `|`, `~`, `^`; комбинации выравнивают цепочки.
 
 ### 6.8 BusinessRule
 
 ```python
 class BusinessRule[C](Specification[C], ABC):
-    message: ClassVar[str]
+    message: str = ""
     def check(self, candidate: C) -> None: ...  # raise BusinessRuleViolationError
+
+def rule(fn: Predicate[C], /, *, message: str = "") -> BusinessRule[C]: ...  # и @rule
 ```
 
 - правило = спецификация + человекочитаемое сообщение;
 - `check()` бросает `BusinessRuleViolationError`, если правило не выполнено;
-- используется в `AggregateRoot.INVARIANTS`.
+- используется в инвариантах (`@invariants`) и в проверках методов (`@check`);
+- форма правила явная:
+  - `rule(lambda ..., message="...")` — простой однострочник с простой сигнатурой;
+  - `@rule(message="...")` — многострочный случай с простой сигнатурой;
+  - `@dataclass(frozen=True, slots=True)` класс, унаследованный от `BusinessRule`,
+    с `matches(self, candidate)` — параметризованное/именованное правило или сложная сигнатура/состояние.
 
 ### 6.9 Порты репозиториев (domain/repositories.py)
 
@@ -311,7 +325,7 @@ class CrudRepository[T: AggregateRoot](Repository[T], Protocol):
 | Логика | Место |
 |--------|-------|
 | Про один агрегат, меняет его состояние | метод `AggregateRoot` |
-| Самосогласованность одной сущности | `Entity.INVARIANTS` |
+| Самосогласованность одной сущности | `@invariants` / `Entity.INVARIANTS` |
 | Правило с сообщением об ошибке | `BusinessRule` (+ `Specification` для композиции) |
 | Про несколько агрегатов, без состояния | `DomainService` |
 | Сложное создание нового агрегата | `Factory` |
@@ -615,7 +629,7 @@ YadddError
 | Value Object (объект-значение) | Объект без идентичности, равенство по значению; валидируется при создании и далее считается доверенным | `ValueObject[V]`, `SensitiveValueObject[V]`, `domain/value_object/` |
 | Entity (сущность) | Объект с идентичностью; равенство по идентификатору, а не по полям | `Entity`, `domain/entities.py` |
 | Aggregate Root (корень агрегата) | Единственная точка входа в граф сущностей агрегата; гарантирует инварианты | `AggregateRoot`, `INVARIANTS`, `check_invariants()` |
-| Invariant (инвариант) | Условие, которое агрегат обязан соблюдать всегда | `BusinessRule` в `AggregateRoot.INVARIANTS` |
+| Invariant (инвариант) | Условие, которое агрегат обязан соблюдать всегда | `@invariants` / `BusinessRule` в `INVARIANTS` |
 | Domain Event (доменное событие) | Иммутабельная запись о свершившемся доменном факте | `DomainEvent`, `add_event/pull_events` |
 | Domain Service (доменный сервис) | Безсостояная доменная операция, не принадлежащая одному агрегату | `DomainService` (Protocol), `domain/services.py` |
 | Factory (фабрика) | Инкапсуляция сложного конструирования нового агрегата | `Factory[In, T]` (Protocol), `domain/factories.py` |

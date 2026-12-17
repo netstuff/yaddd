@@ -67,6 +67,9 @@ from yaddd.domain import (
     StringValueObject,
     ValueObject,
     VOBaseTypesRegistry,
+    check,
+    invariants,
+    rule,
 )
 from yaddd.exceptions import (
     ApplicationError,
@@ -99,7 +102,7 @@ from yaddd.presentation import (
     RequestSchema,
     Resolver,
 )
-from yaddd.shared.specification import Specification
+from yaddd.shared.specification import Predicate, Specification, spec
 
 
 __all__ = [
@@ -154,6 +157,7 @@ __all__ = [
     "MessageHandler",
     "MultiTransaction",
     "registry",
+    "rule",
     "NumericValueObject",
     "PrimaryKey",
     "Query",
@@ -173,6 +177,7 @@ __all__ = [
     "SensitiveValueObject",
     "Session",
     "Skip",
+    "Predicate",
     "Specification",
     "State",
     "StateError",
@@ -180,6 +185,7 @@ __all__ = [
     "StringValueObject",
     "TraceEntry",
     "Transaction",
+    "spec",
     "step",
     "UnitOfWork",
     "VOBaseTypesRegistry",
@@ -188,5 +194,7 @@ __all__ = [
     "Variable",
     "YadddError",
     "command_handler",
+    "check",
+    "invariants",
     "query_handler",
 ]

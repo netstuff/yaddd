@@ -8,6 +8,7 @@ from yaddd_linter.checker import (
     AggregateMutationChecker,
     ApplicationBaseChecker,
     ApplicationSerializationChecker,
+    DomainClassRoleChecker,
     LayerIsolationChecker,
     ModuleShapeChecker,
     PresentationSchemaChecker,
@@ -954,6 +955,85 @@ class PlaceOrderRequest(BaseModel):
         assert len(violations) == 1
         assert violations[0].code == "YDDD009"
 
+
+
+class TestDomainClassRoleChecker:
+    def test_enum_allowed_only_in_constants(self, tmp_path: Path) -> None:
+        source = """
+from enum import StrEnum
+
+class Status(StrEnum):
+    NEW = "new"
+"""
+        path = _tmp_file(tmp_path, "app/domain/orders/constants.py", source)
+        assert DomainClassRoleChecker().check(path, source) == []
+
+        bad = _tmp_file(tmp_path, "app/domain/orders/value_objects.py", source)
+        violations = DomainClassRoleChecker().check(bad, source)
+        assert len(violations) == 1
+        assert violations[0].code == "YDDD012"
+
+    def test_value_object_must_use_sanctioned_base(self, tmp_path: Path) -> None:
+        source = """
+class Money:
+    amount: int
+"""
+        path = _tmp_file(tmp_path, "app/domain/orders/value_objects.py", source)
+        violations = DomainClassRoleChecker().check(path, source)
+        assert len(violations) == 1
+        assert violations[0].code == "YDDD012"
+
+    def test_pydantic_vo_allowed(self, tmp_path: Path) -> None:
+        source = """
+from yaddd_pydantic import PydanticVO
+
+class Money(PydanticVO[int]):
+    pass
+"""
+        path = _tmp_file(tmp_path, "app/domain/orders/value_objects.py", source)
+        assert DomainClassRoleChecker().check(path, source) == []
+
+    def test_rule_protocol_allowed_plain_class_forbidden(self, tmp_path: Path) -> None:
+        allowed = """
+from typing import Protocol
+
+class OrderState(Protocol):
+    total: int
+"""
+        path = _tmp_file(tmp_path, "app/domain/orders/rules.py", allowed)
+        assert DomainClassRoleChecker().check(path, allowed) == []
+
+        bad = """
+class RandomHelper:
+    pass
+"""
+        path = _tmp_file(tmp_path, "app/domain/orders/rules.py", bad)
+        violations = DomainClassRoleChecker().check(path, bad)
+        assert len(violations) == 1
+        assert violations[0].code == "YDDD012"
+
+    def test_constants_plain_class_with_methods_forbidden(self, tmp_path: Path) -> None:
+        source = """
+class Status:
+    NEW = "new"
+
+    def bad(self) -> str:
+        return self.NEW
+"""
+        path = _tmp_file(tmp_path, "app/domain/orders/constants.py", source)
+        violations = DomainClassRoleChecker().check(path, source)
+        assert len(violations) == 1
+        assert violations[0].code == "YDDD012"
+
+    def test_random_domain_module_class_forbidden(self, tmp_path: Path) -> None:
+        source = """
+class Something:
+    pass
+"""
+        path = _tmp_file(tmp_path, "app/domain/orders/misc_model.py", source)
+        violations = DomainClassRoleChecker().check(path, source)
+        assert len(violations) == 1
+        assert violations[0].code == "YDDD012"
 
 class TestModuleShapeChecker:
     def test_grab_bag_module_name_flagged(self, tmp_path: Path) -> None:

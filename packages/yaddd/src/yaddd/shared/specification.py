@@ -1,85 +1,141 @@
 """Specification pattern with logical combinators.
 
-The pattern encapsulates logical rules which can be composed by applying
-logical operators: ``&`` (and), ``|`` (or), ``~`` (not), ``^`` (xor).
+Specifications are composable predicates: call them like functions
+(``spec(candidate) -> bool``) and combine with ``&``, ``|``, ``~``, ``^``.
 
-Read more at: https://martinfowler.com/apsupp/spec.pdf
+Implement logic in :meth:`Specification.matches` (a regular method, not a
+magic method). For simple cases use :func:`spec` / ``@spec``.
 """
 
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from dataclasses import dataclass, field
+from typing import Callable, overload
 
 
-__all__ = ["Specification"]
+__all__ = ["Predicate", "Specification", "spec"]
+
+type Predicate[C] = Callable[[C], bool]
 
 
 class Specification[C](ABC):
-    """Reusable, composable condition over a candidate of type ``C``."""
+    """Reusable, composable predicate over a candidate of type ``C``."""
+
+    def __call__(self, candidate: C) -> bool:
+        """Return True if the candidate satisfies the specification."""
+        return self.matches(candidate)
 
     @abstractmethod
-    def is_satisfied_by(self, candidate: C) -> bool:
-        """Return True if the candidate satisfies the specification."""
+    def matches(self, candidate: C) -> bool:
+        """Implementation hook: return True when the candidate satisfies this spec."""
 
-    def __and__(self, other: Specification[C]) -> Specification[C]:
-        return _AndSpecification(self, other)
+    def __and__(self, other: Predicate[C]) -> Specification[C]:
+        return _And((self, _as_spec(other)))
 
-    def __or__(self, other: Specification[C]) -> Specification[C]:
-        return _OrSpecification(self, other)
+    def __rand__(self, other: Predicate[C]) -> Specification[C]:
+        return _And((_as_spec(other), self))
+
+    def __or__(self, other: Predicate[C]) -> Specification[C]:
+        return _Or((self, _as_spec(other)))
+
+    def __ror__(self, other: Predicate[C]) -> Specification[C]:
+        return _Or((_as_spec(other), self))
 
     def __invert__(self) -> Specification[C]:
-        return _NotSpecification(self)
+        return _Not(self)
 
-    def __xor__(self, other: Specification[C]) -> Specification[C]:
-        return _XorSpecification(self, other)
+    def __xor__(self, other: Predicate[C]) -> Specification[C]:
+        return _Xor(self, _as_spec(other))
 
-
-class _AndSpecification[C](Specification[C]):
-    """Satisfied if all given specifications are satisfied."""
-
-    def __init__(self, *specifications: Specification[C]) -> None:
-        self._specifications = specifications
-
-    def __and__(self, other: Specification[C]) -> Specification[C]:
-        if isinstance(other, _AndSpecification):
-            return _AndSpecification(*self._specifications, *other._specifications)
-        return _AndSpecification(*self._specifications, other)
-
-    def is_satisfied_by(self, candidate: C) -> bool:
-        return all(spec.is_satisfied_by(candidate) for spec in self._specifications)
+    def __rxor__(self, other: Predicate[C]) -> Specification[C]:
+        return _Xor(_as_spec(other), self)
 
 
-class _OrSpecification[C](Specification[C]):
-    """Satisfied if any given specification is satisfied."""
-
-    def __init__(self, *specifications: Specification[C]) -> None:
-        self._specifications = specifications
-
-    def __or__(self, other: Specification[C]) -> Specification[C]:
-        if isinstance(other, _OrSpecification):
-            return _OrSpecification(*self._specifications, *other._specifications)
-        return _OrSpecification(*self._specifications, other)
-
-    def is_satisfied_by(self, candidate: C) -> bool:
-        return any(spec.is_satisfied_by(candidate) for spec in self._specifications)
+@overload
+def spec[C](predicate: Predicate[C], /) -> Specification[C]: ...
+@overload
+def spec[C]() -> Callable[[Predicate[C]], Specification[C]]: ...
 
 
-class _NotSpecification[C](Specification[C]):
-    """Satisfied if the given specification is NOT satisfied."""
+def spec[C](predicate: Predicate[C] | None = None, /) -> Specification[C] | Callable[[Predicate[C]], Specification[C]]:
+    """Lift a callable into a composable :class:`Specification`.
 
-    def __init__(self, specification: Specification[C]) -> None:
-        self._specification = specification
+    Can be used directly or as a decorator::
 
-    def is_satisfied_by(self, candidate: C) -> bool:
-        return not self._specification.is_satisfied_by(candidate)
+        is_active = spec(lambda u: u.is_active)
+
+        @spec
+        def can_access(u: User) -> bool:
+            return u.is_active and not u.banned
+    """
+
+    def wrap(fn: Predicate[C]) -> Specification[C]:
+        if isinstance(fn, Specification):
+            return fn
+        return _FnSpec(fn)
+
+    if predicate is None:
+        return wrap
+    return wrap(predicate)
 
 
-class _XorSpecification[C](Specification[C]):
-    """Satisfied if exactly one of the two specifications is satisfied."""
+def _as_spec[C](value: Predicate[C]) -> Specification[C]:
+    return value if isinstance(value, Specification) else _FnSpec(value)
 
-    def __init__(self, left: Specification[C], right: Specification[C]) -> None:
-        self._left = left
-        self._right = right
 
-    def is_satisfied_by(self, candidate: C) -> bool:
-        return self._left.is_satisfied_by(candidate) ^ self._right.is_satisfied_by(candidate)
+@dataclass(frozen=True, slots=True)
+class _FnSpec[C](Specification[C]):
+    fn: Predicate[C] = field(repr=False)
+
+    def matches(self, candidate: C) -> bool:
+        return bool(self.fn(candidate))
+
+    def __repr__(self) -> str:
+        name = getattr(self.fn, "__name__", repr(self.fn))
+        return f"spec({name})"
+
+
+@dataclass(frozen=True, slots=True)
+class _And[C](Specification[C]):
+    specs: tuple[Specification[C], ...]
+
+    def __and__(self, other: Predicate[C]) -> Specification[C]:
+        other = _as_spec(other)
+        if isinstance(other, _And):
+            return _And((*self.specs, *other.specs))
+        return _And((*self.specs, other))
+
+    def matches(self, candidate: C) -> bool:
+        return all(spec(candidate) for spec in self.specs)
+
+
+@dataclass(frozen=True, slots=True)
+class _Or[C](Specification[C]):
+    specs: tuple[Specification[C], ...]
+
+    def __or__(self, other: Predicate[C]) -> Specification[C]:
+        other = _as_spec(other)
+        if isinstance(other, _Or):
+            return _Or((*self.specs, *other.specs))
+        return _Or((*self.specs, other))
+
+    def matches(self, candidate: C) -> bool:
+        return any(spec(candidate) for spec in self.specs)
+
+
+@dataclass(frozen=True, slots=True)
+class _Not[C](Specification[C]):
+    spec: Specification[C]
+
+    def matches(self, candidate: C) -> bool:
+        return not self.spec(candidate)
+
+
+@dataclass(frozen=True, slots=True)
+class _Xor[C](Specification[C]):
+    left: Specification[C]
+    right: Specification[C]
+
+    def matches(self, candidate: C) -> bool:
+        return bool(self.left(candidate)) ^ bool(self.right(candidate))

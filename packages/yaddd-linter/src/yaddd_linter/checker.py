@@ -659,6 +659,165 @@ class ApplicationSerializationChecker(Rule):
         return violations
 
 
+class DomainClassRoleChecker(Rule):
+    """Ensure domain classes have an explicit allowed role.
+
+    The domain layer allows only role-specific classes in role-specific modules.
+    This prevents ad-hoc classes/enums from leaking into the domain model.
+    """
+
+    _VO_BASES: frozenset[str] = frozenset(
+        {
+            "ValueObject",
+            "PydanticVO",
+            "SensitiveValueObject",
+            "StringValueObject",
+            "IntValueObject",
+            "FloatValueObject",
+            "DecimalValueObject",
+            "BoolValueObject",
+            "BytesValueObject",
+            "DatetimeValueObject",
+            "DateValueObject",
+            "DictValueObject",
+            "ListValueObject",
+            "SetValueObject",
+            "TupleValueObject",
+            "UUIDValueObject",
+            "AnyStrValueObject",
+            "NumericValueObject",
+        }
+    )
+    _ENUM_BASES: frozenset[str] = frozenset({"Enum", "StrEnum", "IntEnum", "IntFlag", "Flag"})
+
+    def check(self, path: Path, source: str) -> list[Violation]:
+        if layer_from_path(path) is not DOMAIN or path.name == "__init__.py":
+            return []
+        try:
+            tree = ast.parse(source, filename=str(path))
+        except SyntaxError:
+            return []
+
+        role = self._module_role(path)
+        violations: list[Violation] = []
+        for node in tree.body:
+            if not isinstance(node, ast.ClassDef):
+                continue
+            # Aggregate modules are validated by YDDD006/YDDD008.
+            if role == "aggregate":
+                continue
+            allowed, reason = self._is_allowed(role, node)
+            if not allowed:
+                violations.append(
+                    Violation(
+                        str(path),
+                        node.lineno,
+                        node.col_offset,
+                        "YDDD012",
+                        reason,
+                    )
+                )
+        return violations
+
+    def _module_role(self, path: Path) -> str:
+        parts = path.parts
+        if "aggregates" in parts:
+            return "aggregate"
+        name = path.stem
+        if name in {"value_objects", "value_object"} or "value_objects" in parts:
+            return "value_objects"
+        if name in {"events", "event"}:
+            return "events"
+        if name in {"rules", "rule", "specifications", "specification"}:
+            return "rules"
+        if name in {"repositories", "repository"}:
+            return "repositories"
+        if name in {"services", "service"}:
+            return "services"
+        if name in {"factories", "factory"}:
+            return "factories"
+        if name == "constants":
+            return "constants"
+        if name in {"entities", "entity"}:
+            return "entities"
+        return "other"
+
+    def _is_allowed(self, role: str, node: ast.ClassDef) -> tuple[bool, str]:
+        bases = _base_names(node)
+        name = node.name
+        if role == "value_objects":
+            if bases & self._VO_BASES or any(b.endswith("ValueObject") or b == "PydanticVO" for b in bases):
+                return True, ""
+            return False, (
+                f"Domain value object {name!r} must inherit a sanctioned value-object base "
+                "(e.g. PydanticVO/ValueObject); plain classes and enums belong in constants.py"
+            )
+        if role == "events":
+            if "DomainEvent" in bases:
+                return True, ""
+            return False, f"Domain event {name!r} must inherit DomainEvent"
+        if role == "rules":
+            if bases & {"BusinessRule", "Specification"} or _is_abstract_classdef(node):
+                return True, ""
+            return False, (
+                f"Domain rule module may define BusinessRule/Specification classes or Protocol dependencies; "
+                f"{name!r} is not an allowed rule role"
+            )
+        if role == "repositories":
+            if _is_abstract_classdef(node) or bases & {"CrudRepository", "Repository"}:
+                return True, ""
+            return False, (
+                f"Domain repository module may define repository ports (Protocol/ABC/CrudRepository); "
+                f"{name!r} is not an allowed repository role"
+            )
+        if role == "entities":
+            if "Entity" in bases or _is_abstract_classdef(node):
+                return True, ""
+            return False, f"Domain entity {name!r} must inherit Entity"
+        if role == "services":
+            if "DomainService" in bases or _is_abstract_classdef(node):
+                return True, ""
+            return False, f"Domain service {name!r} must inherit DomainService"
+        if role == "factories":
+            if "Factory" in bases or _is_abstract_classdef(node):
+                return True, ""
+            return False, f"Domain factory {name!r} must inherit Factory"
+        if role == "constants":
+            if bases & self._ENUM_BASES:
+                return True, ""
+            # allow plain namespace/constant-holder classes (no bases or object-like)
+            if not bases or bases <= {"object"}:
+                if self._has_only_constant_like_members(node):
+                    return True, ""
+                return False, (
+                    f"Constant-holder class {name!r} in constants.py must contain only constant assignments; "
+                    "move behavior/state to a domain model"
+                )
+            return False, (
+                f"Domain constants module may contain only Enum/StrEnum/IntEnum or literal constant-holder classes; "
+                f"{name!r} must not be a domain model"
+            )
+        return False, (
+            f"Domain class {name!r} is not allowed in this module; "
+            "place it in a role module (entities/value_objects/events/rules/repositories/services/factories/constants) "
+            "or make it a sanctioned domain abstraction"
+        )
+
+    def _has_only_constant_like_members(self, node: ast.ClassDef) -> bool:
+        for item in node.body:
+            if isinstance(item, ast.Expr) and isinstance(item.value, ast.Constant):
+                continue  # docstring
+            if isinstance(item, (ast.Assign, ast.AnnAssign)):
+                continue
+            # allow pass/ellipsis
+            if isinstance(item, ast.Pass):
+                continue
+            if isinstance(item, ast.Expr) and isinstance(item.value, ast.Constant) and item.value.value is Ellipsis:
+                continue
+            return False
+        return True
+
+
 class ModuleShapeChecker(Rule):
     """Enforce module decomposition limits: no grab-bag names, bounded size."""
 

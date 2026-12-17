@@ -5,7 +5,7 @@ commits, and only then lets the unit of work publish the events collected on
 those aggregates. Dependencies arrive through the constructor — explicit DI,
 no container, no service locator.
 
-``PlaceOrderHandler`` now delegates to a declarative :class:`Scenario` so the
+``PlaceOrderService`` now delegates to a declarative :class:`Scenario` so the
 workflow steps (build, optional discount, optional payment, place, persist,
 notify) are visible as first-class methods instead of hiding inside one
 monolithic ``execute`` body.
@@ -22,11 +22,11 @@ from app.application.uow import OrderUnitOfWork
 from app.domain.orders.aggregates.order import Order
 
 
-__all__ = ["MarkOrderPaidHandler", "PlaceOrderHandler"]
+__all__ = ["MarkOrderPaidService", "PlaceOrderService"]
 
 
 @command_handler(PlaceOrder)
-class PlaceOrderHandler(ApplicationService[PlaceOrder, OrderDTO]):
+class PlaceOrderService(ApplicationService[PlaceOrder, OrderDTO]):
     """Creates an order, accepts it and publishes ``OrderPlaced`` on commit.
 
     The actual workflow lives in :class:`PlaceOrderScenario`; this handler is a
@@ -52,7 +52,7 @@ class PlaceOrderHandler(ApplicationService[PlaceOrder, OrderDTO]):
 
 
 @command_handler(MarkOrderPaid)
-class MarkOrderPaidHandler(ApplicationService[MarkOrderPaid, OrderDTO]):
+class MarkOrderPaidService(ApplicationService[MarkOrderPaid, OrderDTO]):
     """Settles a placed order and publishes ``OrderPaid`` on commit.
 
     Raises:

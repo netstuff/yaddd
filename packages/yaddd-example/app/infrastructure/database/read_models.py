@@ -11,10 +11,10 @@ from app.infrastructure.database.constants import OrderPlacementColumn
 from app.infrastructure.database.models import order_placements_table
 
 
-__all__ = ["SqlOrderPlacementRepository"]
+__all__ = ["SqlOrderPlacementStore"]
 
 
-class SqlOrderPlacementRepository:
+class SqlOrderPlacementStore:
     """Append-only store of placed orders, written by the broker consumer.
 
     This repository commits on its own instead of joining a caller's unit of

@@ -16,11 +16,11 @@ from yaddd import BusinessRuleViolationError, ConflictError, DomainEvent, Entity
 
 from app.application.commands import MarkOrderPaid, PlaceOrder
 from app.application.dto import OrderDTO
-from app.application.handlers import MarkOrderPaidHandler, PlaceOrderHandler
+from app.application.services import MarkOrderPaidService, PlaceOrderService
 from app.application.mappers import OrderMapper
 from app.application.messaging import EventEnvelope
 from app.application.projections import OrderPlacedProjector
-from app.application.read_models import OrderPlacementRepository
+from app.application.projection_stores import OrderPlacementStore
 from app.application.uow import OrderUnitOfWork
 from app.domain.orders.aggregates.order import Order
 from app.domain.orders.constants import OrderStatus
@@ -29,7 +29,7 @@ from app.domain.orders.value_objects import CardToken, Money, OrderReference
 from app.infrastructure.adapters.notification_sender import NoOpNotificationSender
 from app.infrastructure.database.constants import OrderPlacementColumn
 from app.infrastructure.database.models import order_placements_table, orders_table
-from app.infrastructure.database.read_models import SqlOrderPlacementRepository
+from app.infrastructure.database.read_models import SqlOrderPlacementStore
 from tests.shared.constants import TEST_TOTAL
 
 
@@ -51,7 +51,7 @@ async def place_order(
         card_token=card_token,
     )
     async with make_uow() as uow:
-        return await PlaceOrderHandler(uow, OrderMapper(), NoOpNotificationSender())(command)
+        return await PlaceOrderService(uow, OrderMapper(), NoOpNotificationSender())(command)
 
 
 async def get_order(make_uow: Callable[[], OrderUnitOfWork], order_id: UUID) -> Order | None:
@@ -126,7 +126,7 @@ async def test_paying_a_placed_order_publishes_order_paid(
     published.clear()
 
     async with make_uow() as uow:
-        await MarkOrderPaidHandler(uow, OrderMapper())(MarkOrderPaid(order_id=dto.order_id))
+        await MarkOrderPaidService(uow, OrderMapper())(MarkOrderPaid(order_id=dto.order_id))
 
     paid = await get_order(make_uow, dto.order_id)
     assert paid is not None
@@ -139,7 +139,7 @@ async def test_paying_an_unknown_order_raises_not_found(
 ) -> None:
     async with make_uow() as uow:
         with pytest.raises(EntityNotFoundError):
-            await MarkOrderPaidHandler(uow, OrderMapper())(MarkOrderPaid(order_id=uuid4()))
+            await MarkOrderPaidService(uow, OrderMapper())(MarkOrderPaid(order_id=uuid4()))
 
 
 async def test_paying_an_unplaced_order_changes_nothing(
@@ -154,7 +154,7 @@ async def test_paying_an_unplaced_order_changes_nothing(
 
     async with make_uow() as uow:
         with pytest.raises(BusinessRuleViolationError):
-            await MarkOrderPaidHandler(uow, OrderMapper())(MarkOrderPaid(order_id=order.id))
+            await MarkOrderPaidService(uow, OrderMapper())(MarkOrderPaid(order_id=order.id))
 
     unchanged = await get_order(make_uow, order.id)
     assert unchanged is not None
@@ -180,7 +180,7 @@ async def test_projection_stores_placed_orders(
     session_maker: async_sessionmaker[AsyncSession],
 ) -> None:
     dto = await place_order(make_uow, total=4000)
-    repository: OrderPlacementRepository = SqlOrderPlacementRepository(session_maker)
+    repository: OrderPlacementStore = SqlOrderPlacementStore(session_maker)
 
     await OrderPlacedProjector(repository)(
         EventEnvelope.from_event(OrderPlaced(order_id=dto.order_id, reference=dto.reference, total=dto.total))
@@ -198,7 +198,7 @@ async def test_projection_is_idempotent(
     session_maker: async_sessionmaker[AsyncSession],
 ) -> None:
     dto = await place_order(make_uow, total=4100)
-    repository: OrderPlacementRepository = SqlOrderPlacementRepository(session_maker)
+    repository: OrderPlacementStore = SqlOrderPlacementStore(session_maker)
     projector = OrderPlacedProjector(repository)
     event = EventEnvelope.from_event(OrderPlaced(order_id=dto.order_id, reference=dto.reference, total=dto.total))
 

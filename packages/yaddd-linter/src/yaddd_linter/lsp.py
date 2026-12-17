@@ -24,7 +24,12 @@ from lsprotocol.types import (
 from pygls.server import LanguageServer
 
 from yaddd_linter import __version__, import_contracts
-from yaddd_linter.checker import AggregateMutationChecker, LayerIsolationChecker, collect_aggregate_names
+from yaddd_linter.checker import (
+    AggregateMutationChecker,
+    DomainClassRoleChecker,
+    LayerIsolationChecker,
+    collect_aggregate_names,
+)
 from yaddd_linter.config import Config, load_config_for_path
 from yaddd_linter.rules import Violation
 
@@ -97,6 +102,7 @@ def check_document(uri: str, source: str, path: Path) -> list[Diagnostic]:
     rules = [
         LayerIsolationChecker(config.layers),
         AggregateMutationChecker(aggregates),
+        DomainClassRoleChecker(),
     ]
 
     violations: list[Violation] = list(contract_violations or [])

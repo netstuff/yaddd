@@ -107,32 +107,28 @@ from uuid import UUID, uuid4
 
 from yaddd import (
     AggregateRoot,
-    BusinessRule,
     Command,
     DomainEvent,
     HttpRequest,
     HttpResponse,
     InMemoryCrudRepository,
     InMemoryEventPublisher,
+    invariants,
+    rule,
 )
 
 
-class PositiveTotal(BusinessRule):
-    message = "total must be positive"
-
-    def is_satisfied_by(self, candidate: "Order") -> bool:
-        return candidate.total > 0
+total_must_be_positive = rule(lambda order: order.total > 0, message="total must be positive")
 
 
 class OrderPlaced(DomainEvent):
     order_id: UUID
 
 
+@invariants(total_must_be_positive)
 class Order(AggregateRoot):
     id: UUID
     total: int
-
-    INVARIANTS = (PositiveTotal(),)
 
     def place(self) -> None:
         self.add_event(OrderPlaced(order_id=self.pk))
@@ -379,8 +375,47 @@ yaddd-linter app tests
 | `YDDD001` | Direct mutation of an aggregate/entity field outside aggregate methods |
 | `YDDD002` | Mutating call on an aggregate attribute outside aggregate methods |
 | `YDDD003` | Layer-isolation violation (for example, domain imports application) |
-| `YDDD004` | Domain imports a third-party module not allowed by policy |
+| `YDDD004` | A layer imports a third-party module outside its allowlist (policy-driven) |
 | `YDDD005` | One yaddd plugin imports another yaddd plugin |
+| `YDDD006` | Aggregate/entity in `aggregates/` does not inherit `AggregateRoot`/`Entity` |
+| `YDDD007` | Application command/query/DTO does not inherit the yaddd base |
+| `YDDD008` | Aggregate module structure violation (one aggregate per module, no stray defs) |
+| `YDDD009` | Presentation schema contract violation (`to_message()` / `from_dto()`) |
+| `YDDD010` | Module decomposition limits (grab-bag name / too large / too many public names) |
+| `YDDD011` | Transport rendering (`to_payload`/`to_json*`) inside the application layer |
+| `YDDD012` | Domain class role violation (class is in the wrong module or uses a disallowed form) |
+
+#### Domain role restrictions (`YDDD012`)
+
+`YDDD012` makes the "one class — one role" rule explicit. The goal is to prevent
+ad-hoc classes (especially stray enums / helper classes) from leaking into the
+domain model. A class is allowed only when its **role matches its module**:
+
+| Module | Allowed classes |
+|---|---|
+| `aggregates/` | `AggregateRoot` / `Entity` subclasses only |
+| `entities.py` | `Entity` subclasses |
+| `value_objects.py` | sanctioned value-object bases (`ValueObject` / typed bases, or `PydanticVO` when the pydantic pack is used) |
+| `events.py` | `DomainEvent` subclasses |
+| `rules.py` | `BusinessRule` / `Specification` subclasses; `typing.Protocol` dependencies for rule inputs are allowed |
+| `repositories.py` | repository ports (`Protocol` / ABC / `CrudRepository`-based port; type aliases are fine) |
+| `services.py` / `factories.py` | `DomainService` / `Factory` subclasses |
+| `constants.py` | domain vocabulary only: `Enum`/`StrEnum`/`IntEnum` or literal constant-holder classes (names/messages/status values) |
+
+Important clarifications:
+
+- **Enums are vocabularies, not models.** Put closed value sets (e.g. statuses)
+  in `constants.py` as `StrEnum`/`Enum`. Do not put state transitions or
+  business logic into enums, and do not declare enums in other domain modules.
+  Lifecycle belongs in the aggregate + rules/events.
+- **`Protocol` in `rules.py` is intentional.** A rule declares the minimal state
+  it needs (e.g. `total` and `status`) as a `Protocol` so rules do not import
+  the aggregate (`aggregates` imports `rules`, not the other way round). This is
+  a structural type contract, not `yaddd.application.handlers.state.State`
+  (which is an application-layer handler state container with `Argument`/`Variable`).
+- **"Where does this go?"** A value → Value Object; state/lifecycle → Aggregate/Entity;
+  a fact → DomainEvent; a constraint → BusinessRule; a closed name/value set →
+  `constants.py`. Anything else is not a domain class role.
 
 ### CLI
 

@@ -34,6 +34,13 @@ DDD-aware static analysis for [yaddd](https://github.com/netstuff/yaddd) project
   `to_json` or `to_jsonable` on an application-layer class. The application layer exposes data;
   rendering into wire formats lives in presentation/infrastructure adapters.
 
+- **YDDD012** — Domain class role violation: a class in the domain layer is declared outside its
+  allowed role module or does not use an allowed domain abstraction. Aggregates/entities stay in
+  `aggregates/`; value objects in `value_objects.py`; events in `events.py`; rules/specifications
+  (and rule dependency Protocols) in `rules.py`; repository ports in `repositories.py`;
+  services/factories in their modules; and closed vocabularies (`Enum`/`StrEnum`/`IntEnum` or
+  literal constant-holder classes) only in `constants.py`. Plain ad-hoc domain classes are forbidden.
+
 ## Usage
 
 ```bash

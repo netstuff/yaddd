@@ -9,7 +9,7 @@ from yaddd import BusinessRuleViolationError, InvariantViolationError, Sensitive
 from app.domain.orders.aggregates.order import Order
 from app.domain.orders.constants import OrderErrorMessage, OrderStatus
 from app.domain.orders.events import OrderPaid, OrderPlaced
-from app.domain.orders.rules import OrderMustBePlaced, TotalMustBePositive
+from app.domain.orders.rules import order_must_be_placed, total_must_be_positive
 from app.domain.orders.value_objects import CardToken, Money, OrderReference
 from tests.shared.constants import TEST_CARD_TOKEN, TEST_REFERENCE, TEST_TOTAL
 
@@ -71,7 +71,7 @@ def test_mark_paid_emits_order_paid() -> None:
 
 
 def test_zero_total_violates_the_invariant() -> None:
-    with pytest.raises(InvariantViolationError, match=TotalMustBePositive.__name__):
+    with pytest.raises(InvariantViolationError, match=total_must_be_positive.__name__):
         new_order(total=0)
 
 
@@ -96,10 +96,10 @@ def test_rules_compose_with_boolean_operators() -> None:
         status=OrderStatus.PLACED,
     )
 
-    both = TotalMustBePositive() & OrderMustBePlaced()
+    both = total_must_be_positive & order_must_be_placed
 
-    assert both.is_satisfied_by(placed)
-    assert not OrderMustBePlaced().is_satisfied_by(order)
+    assert both(placed)
+    assert not order_must_be_placed(order)
 
 
 @pytest.mark.parametrize("raw", ["ORD-1234", "ord-1A2B3C4D", "1A2B3C4D", "ORD-1A2B3C4"])
@@ -109,7 +109,7 @@ def test_order_reference_rejects_malformed_values(raw: str) -> None:
 
 
 def test_rule_message_is_readable() -> None:
-    assert TotalMustBePositive.message == OrderErrorMessage.TOTAL_MUST_BE_POSITIVE
+    assert total_must_be_positive.message == OrderErrorMessage.TOTAL_MUST_BE_POSITIVE
 
 
 def test_money_rejects_out_of_range_totals() -> None:

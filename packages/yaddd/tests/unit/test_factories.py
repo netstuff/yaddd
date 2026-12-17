@@ -3,14 +3,14 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from yaddd.domain import AggregateRoot, BusinessRule, DomainEvent, Factory
+from yaddd.domain import AggregateRoot, BusinessRule, DomainEvent, Factory, invariants
 from yaddd.exceptions import InvariantViolationError
 
 
 class _PositiveTotal(BusinessRule):
     message = "total must be positive"
 
-    def is_satisfied_by(self, candidate) -> bool:
+    def matches(self, candidate) -> bool:
         return candidate.total > 0
 
 
@@ -18,11 +18,10 @@ class OrderCreated(DomainEvent):
     order_id: UUID
 
 
+@invariants(_PositiveTotal())
 class Order(AggregateRoot):
     id: UUID
     total: int
-
-    INVARIANTS = (_PositiveTotal(),)
 
 
 @dataclass(frozen=True)

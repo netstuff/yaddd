@@ -20,17 +20,17 @@ from yaddd_sqlalchemy import DatabaseCheck
 
 from app.application.commands import MarkOrderPaid, PlaceOrder
 from app.application.dto import OrderDTO
-from app.application.handlers import MarkOrderPaidHandler, PlaceOrderHandler
+from app.application.services import MarkOrderPaidService, PlaceOrderService
 from app.application.mappers import OrderMapper
 from app.application.notifications import NotificationSender
 from app.application.projections import OrderPlacedProjector
-from app.application.read_models import OrderPlacementRepository
+from app.application.projection_stores import OrderPlacementStore
 from app.application.uow import OrderUnitOfWork
 from app.infrastructure.adapters.notification_sender import NoOpNotificationSender
 from app.infrastructure.config.constants import ProcessSuffix
 from app.infrastructure.config.logging import configure_logging
 from app.infrastructure.config.settings import Settings, get_settings
-from app.infrastructure.database.read_models import SqlOrderPlacementRepository
+from app.infrastructure.database.read_models import SqlOrderPlacementStore
 from app.infrastructure.database.uow import create_schema, drop_schema, make_uow_factory
 from app.infrastructure.health import BrokerCheck
 from app.infrastructure.messaging.broker import make_broker
@@ -60,7 +60,7 @@ class Container:
     notifier: NotificationSender
     make_uow: Callable[[], OrderUnitOfWork]
     mapper: OrderMapper
-    placements: OrderPlacementRepository
+    placements: OrderPlacementStore
     projector: OrderPlacedProjector
     probe: HealthProbe
     liveness: HealthProbe
@@ -80,7 +80,7 @@ def build_container(settings: Settings | None = None) -> Container:
     broker = make_broker(resolved.broker_url)
     publisher = BrokerEventPublisher(broker, resolved.broker_events_channel)
     notifier: NotificationSender = NoOpNotificationSender()
-    placements = SqlOrderPlacementRepository(session_maker)
+    placements = SqlOrderPlacementStore(session_maker)
 
     return Container(
         settings=resolved,
@@ -115,12 +115,12 @@ def build_command_bus(container: Container) -> CommandBus[Command, OrderDTO]:
     bus: CommandBus[Command, OrderDTO] = CommandBus()
 
     def place_order(command: Command) -> Awaitable[OrderDTO]:
-        return PlaceOrderHandler(container.make_uow(), container.mapper, container.notifier)(
+        return PlaceOrderService(container.make_uow(), container.mapper, container.notifier)(
             _narrow(command, PlaceOrder)
         )
 
     def mark_paid(command: Command) -> Awaitable[OrderDTO]:
-        return MarkOrderPaidHandler(container.make_uow(), container.mapper)(_narrow(command, MarkOrderPaid))
+        return MarkOrderPaidService(container.make_uow(), container.mapper)(_narrow(command, MarkOrderPaid))
 
     bus.register(PlaceOrder, place_order)
     bus.register(MarkOrderPaid, mark_paid)

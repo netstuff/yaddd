@@ -8,12 +8,12 @@ from pydantic import TypeAdapter
 from app.application.dto import OrderPayloadKey, OrderPlacement
 from app.application.messaging import EnvelopeKey, EventEnvelope, jsonify
 from app.application.projections import OrderPlacedProjector
-from app.application.read_models import OrderPlacementRepository
+from app.application.projection_stores import OrderPlacementStore
 from app.domain.orders.events import OrderPaid, OrderPlaced
 from app.domain.orders.value_objects import Money, OrderReference
 
 
-class RecordingPlacements(OrderPlacementRepository):
+class RecordingPlacements(OrderPlacementStore):
     """In-memory projection store recording what the projector writes."""
 
     def __init__(self) -> None:

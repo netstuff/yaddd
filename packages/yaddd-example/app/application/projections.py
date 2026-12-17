@@ -10,7 +10,7 @@ from uuid import UUID
 
 from app.application.dto import OrderPlacement, OrderPlacementKey
 from app.application.messaging import EventEnvelope
-from app.application.read_models import OrderPlacementRepository
+from app.application.projection_stores import OrderPlacementStore
 from app.domain.orders.events import OrderPlaced
 
 
@@ -25,7 +25,7 @@ class OrderPlacedProjector:
     duplicate-key error.
     """
 
-    def __init__(self, placements: OrderPlacementRepository) -> None:
+    def __init__(self, placements: OrderPlacementStore) -> None:
         self._placements = placements
 
     async def __call__(self, envelope: EventEnvelope) -> None:

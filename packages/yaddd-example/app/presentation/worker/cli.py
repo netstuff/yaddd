@@ -33,8 +33,8 @@ from app.presentation.api.constants import OrderFieldDescription
 from app.presentation.worker.constants import (
     PlaceOrderArg,
     WorkerCliKey,
-    WorkerCommand,
-    WorkerError,
+    WorkerSubcommand,
+    WorkerErrorMessages,
     WorkerLogMessage,
 )
 from app.presentation.worker.consumers import register_consumers
@@ -45,7 +45,7 @@ __all__ = ["WorkerCli", "build_parser", "main"]
 
 logger = logging.getLogger(__name__)
 
-type CommandHandler = Callable[[argparse.Namespace, Container], Coroutine[Any, Any, int]]
+type WorkerHandler = Callable[[argparse.Namespace, Container], Coroutine[Any, Any, int]]
 
 
 class WorkerCli(CliCommand):
@@ -66,18 +66,18 @@ class WorkerCli(CliCommand):
         container = self._container or build_container()
         configure_logging(container.settings)
 
-        handlers: dict[str, CommandHandler] = {
-            WorkerCommand.MIGRATE: self._migrate,
-            WorkerCommand.DROP_ALL: self._drop_all,
-            WorkerCommand.HEALTH: self._health,
-            WorkerCommand.PLACE_ORDER: self._place_order,
-            WorkerCommand.CONSUME: self._consume,
-            WorkerCommand.DRAIN: self._drain,
+        handlers: dict[str, WorkerHandler] = {
+            WorkerSubcommand.MIGRATE: self._migrate,
+            WorkerSubcommand.DROP_ALL: self._drop_all,
+            WorkerSubcommand.HEALTH: self._health,
+            WorkerSubcommand.PLACE_ORDER: self._place_order,
+            WorkerSubcommand.CONSUME: self._consume,
+            WorkerSubcommand.DRAIN: self._drain,
         }
         try:
             return asyncio.run(handlers[parsed.command](parsed, container))
         except (YadddError, PydanticValidationError) as exc:
-            print(f"{WorkerError.STDERR_PREFIX} {_explain(exc)}", file=sys.stderr)
+            print(f"{WorkerErrorMessages.STDERR_PREFIX} {_explain(exc)}", file=sys.stderr)
             return 1
 
     async def _migrate(self, args: argparse.Namespace, container: Container) -> int:
@@ -129,17 +129,17 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog=WorkerCliKey.PROG, description=WorkerCliKey.DESCRIPTION)
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    subparsers.add_parser(WorkerCommand.MIGRATE, help="Create missing tables.")
-    subparsers.add_parser(WorkerCommand.DROP_ALL, help="Drop all tables (development only).")
-    subparsers.add_parser(WorkerCommand.HEALTH, help="Print the health report; exit 1 when not ready.")
-    subparsers.add_parser(WorkerCommand.CONSUME, help="Consume domain events in the foreground.")
+    subparsers.add_parser(WorkerSubcommand.MIGRATE, help="Create missing tables.")
+    subparsers.add_parser(WorkerSubcommand.DROP_ALL, help="Drop all tables (development only).")
+    subparsers.add_parser(WorkerSubcommand.HEALTH, help="Print the health report; exit 1 when not ready.")
+    subparsers.add_parser(WorkerSubcommand.CONSUME, help="Consume domain events in the foreground.")
 
-    place_order = subparsers.add_parser(WorkerCommand.PLACE_ORDER, help="Place an order without HTTP.")
+    place_order = subparsers.add_parser(WorkerSubcommand.PLACE_ORDER, help="Place an order without HTTP.")
     place_order.add_argument(PlaceOrderArg.REFERENCE, required=True, help=PlaceOrderArg.REFERENCE_HELP)
     place_order.add_argument(PlaceOrderArg.TOTAL, required=True, type=int, help=OrderFieldDescription.TOTAL)
     place_order.add_argument(PlaceOrderArg.CARD_TOKEN, default=None, help=PlaceOrderArg.CARD_TOKEN_HELP)
 
-    drain = subparsers.add_parser(WorkerCommand.DRAIN, help="Print events published on the channel.")
+    drain = subparsers.add_parser(WorkerSubcommand.DRAIN, help="Print events published on the channel.")
     drain.add_argument("--seconds", type=float, default=5.0, help="How long to listen.")
 
     return parser
@@ -148,7 +148,7 @@ def build_parser() -> argparse.ArgumentParser:
 def _explain(exc: Exception) -> str:
     """Render an expected failure for an operator, never as a SQL dump."""
     if isinstance(exc, ConflictError):
-        return WorkerError.DUPLICATE_UNIQUE_VALUE
+        return WorkerErrorMessages.DUPLICATE_UNIQUE_VALUE
     return str(exc)
 
 

@@ -6,10 +6,10 @@ from uuid import UUID
 from app.application.dto import OrderPlacement
 
 
-__all__ = ["OrderPlacementRepository"]
+__all__ = ["OrderPlacementStore"]
 
 
-class OrderPlacementRepository(Protocol):
+class OrderPlacementStore(Protocol):
     """Append-only store of placed orders, used by the reporting side."""
 
     async def add(self, placement: OrderPlacement) -> None:

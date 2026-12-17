@@ -32,6 +32,7 @@ ALL_CODES: frozenset[str] = frozenset(
         "YDDD009",
         "YDDD010",
         "YDDD011",
+        "YDDD012",
     }
 )
 
