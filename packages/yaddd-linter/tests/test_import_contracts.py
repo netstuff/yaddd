@@ -138,6 +138,28 @@ def test_testing_layer_allowlist_from_policy(tmp_path: Path) -> None:
     assert _codes(violations) == [("test_order.py", 1, "YDDD004")]
 
 
+def test_check_paths_ignores_same_named_package_in_sys_modules(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import importlib
+    import sys
+
+    foreign = tmp_path / "foreign"
+    project = tmp_path / "project"
+    _write(foreign, {"tests/__init__.py": "", "tests/test_foreign.py": "import sqlalchemy\n"})
+    _flat_project(project)
+    monkeypatch.syspath_prepend(str(foreign))
+    monkeypatch.delitem(sys.modules, "tests", raising=False)
+    monkeypatch.delitem(sys.modules, "tests.test_foreign", raising=False)
+    foreign_module = importlib.import_module("tests.test_foreign")
+
+    result = ic.check_paths([project / "tests"], None)
+
+    assert result.violations == []
+    assert (project / "tests" / "test_order.py").resolve() in result.covered
+    assert (foreign / "tests" / "test_foreign.py").resolve() not in result.covered
+    # The previously imported package is restored untouched afterwards.
+    assert sys.modules["tests.test_foreign"] is foreign_module
+
+
 def test_render_importlinter_config_is_valid_toml(tmp_path: Path) -> None:
     import tomllib
 

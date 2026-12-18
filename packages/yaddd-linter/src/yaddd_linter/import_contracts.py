@@ -339,6 +339,28 @@ def _on_sys_path(directory: Path) -> Generator[None]:
         sys.path.remove(entry)
 
 
+@contextmanager
+def _isolated_root_packages(root_packages: Sequence[str]) -> Generator[None]:
+    """Hide already-imported root packages while grimp resolves their locations.
+
+    ``importlib.util.find_spec`` (used by grimp) checks ``sys.modules`` before
+    ``sys.path``: without this, a ``tests`` or ``app`` package imported from
+    another project (e.g. by pytest or a previous LSP workspace) shadows the
+    package under ``layout.import_root``.
+    """
+    prefixes = tuple(f"{name}." for name in root_packages)
+    saved = {name: module for name, module in sys.modules.items() if name in root_packages or name.startswith(prefixes)}
+    for name in saved:
+        del sys.modules[name]
+    try:
+        yield
+    finally:
+        for name in list(sys.modules):
+            if name in root_packages or name.startswith(prefixes):
+                del sys.modules[name]
+        sys.modules.update(saved)
+
+
 def _available_framework_packages(root_packages: Sequence[str]) -> list[str]:
     return [
         name for name in FRAMEWORK_PACKAGES if name not in root_packages and importlib.util.find_spec(name) is not None
@@ -406,6 +428,7 @@ def _without_cached_modules(root_packages: Sequence[str]) -> Generator[None]:
 def _build_graph(layout: ProjectLayout) -> tuple[grimp.ImportGraph, tuple[str, ...]]:
     with _on_sys_path(layout.import_root), _without_cached_modules(layout.root_packages):
         framework = tuple(_available_framework_packages(layout.root_packages))
+        importlib.invalidate_caches()
         try:
             graph = grimp.build_graph(
                 *layout.root_packages,

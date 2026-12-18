@@ -71,7 +71,7 @@ def test_mark_paid_emits_order_paid() -> None:
 
 
 def test_zero_total_violates_the_invariant() -> None:
-    with pytest.raises(InvariantViolationError, match=total_must_be_positive.__name__):
+    with pytest.raises(InvariantViolationError, match=str(total_must_be_positive)):
         new_order(total=0)
 
 

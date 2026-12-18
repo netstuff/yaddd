@@ -6,7 +6,9 @@
         "application",
         "domain"
       ],
-      "third_party": []
+      "third_party": [
+        "yaddd_pydantic"
+      ]
     },
     "domain": {
       "imports": [
@@ -63,6 +65,7 @@
         "pydantic",
         "pytest",
         "sqlalchemy",
+        "yaddd_pydantic",
         "yaddd_sqlalchemy"
       ]
     }

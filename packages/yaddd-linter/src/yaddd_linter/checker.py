@@ -28,7 +28,6 @@ from yaddd_linter.rules import Rule, Violation
 
 _STDLIB_NAMES: frozenset[str] = frozenset(sys.stdlib_module_names)
 
-
 def _matches_third_party(module_name: str, allowed: frozenset[str]) -> bool:
     """Return True when the module matches an allowed entry or its dotted prefix.
 

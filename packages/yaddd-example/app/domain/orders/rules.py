@@ -22,9 +22,9 @@ Rule form:
 from typing import Protocol
 
 from yaddd import rule
+from yaddd_pydantic import PydanticVO
 
 from app.domain.orders.constants import OrderErrorMessage, OrderStatus
-from app.domain.orders.value_objects import Money
 
 
 __all__ = [
@@ -37,7 +37,7 @@ __all__ = [
 class OrderRuleView(Protocol):
     """The part of an order the rules of this slice depend on."""
 
-    total: Money
+    total: PydanticVO[int]
     status: OrderStatus
 
 

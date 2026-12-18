@@ -15,6 +15,7 @@ from pydantic import BaseModel, TypeAdapter
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from yaddd import AggregateRoot, CrudRepository, InMemoryEventPublisher, UnitOfWork, ValueObject
 from yaddd.testing import CrudRepositoryContract, UnitOfWorkContract, VoSerializationContract
+from yaddd_pydantic import PydanticVO
 from yaddd_sqlalchemy import SqlSession, SqlTransaction, SqlUnitOfWork
 
 from app.application.uow import OrderRepositories
@@ -82,12 +83,12 @@ class TestOrderReferenceSerialization(VoSerializationContract):
 
     @pytest.fixture
     def dump(self) -> Callable[[ValueObject[Any]], Any]:
-        adapter: TypeAdapter[OrderReference] = TypeAdapter(OrderReference)
-        return lambda vo: adapter.dump_python(cast("OrderReference", vo))
+        adapter: TypeAdapter[PydanticVO[str]] = TypeAdapter(OrderReference)
+        return lambda vo: adapter.dump_python(cast("PydanticVO[str]", vo))
 
     @pytest.fixture
     def load(self) -> Callable[[Any], ValueObject[Any]]:
-        adapter: TypeAdapter[OrderReference] = TypeAdapter(OrderReference)
+        adapter: TypeAdapter[PydanticVO[str]] = TypeAdapter(OrderReference)
         return lambda raw: adapter.validate_python(raw)
 
     @pytest.fixture
@@ -99,4 +100,4 @@ class TestOrderReferenceSerialization(VoSerializationContract):
         class Wrapper(BaseModel):
             value: CardToken
 
-        return lambda vo: repr(Wrapper(value=cast(CardToken, vo)))
+        return lambda vo: repr(Wrapper(value=cast("Any", vo)))

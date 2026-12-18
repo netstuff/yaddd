@@ -219,7 +219,7 @@ def _vo_namespace(
 @overload
 def vo[V](
     name: str,
-    pydantic_type: type[V] | object,
+    pydantic_type: type[V],
     /,
     *constraints: object,
     module: str | None = None,
@@ -228,8 +228,19 @@ def vo[V](
 
 
 @overload
+def vo(
+    name: str,
+    pydantic_type: object,
+    /,
+    *constraints: object,
+    module: str | None = None,
+    sensitive: bool = False,
+) -> type[PydanticVO[Any]]: ...
+
+
+@overload
 def vo[V](
-    pydantic_type: type[V] | object,
+    pydantic_type: type[V],
     /,
     *constraints: object,
     name: str,
@@ -238,14 +249,25 @@ def vo[V](
 ) -> type[PydanticVO[V]]: ...
 
 
-def vo[V](
-    type_or_name: type[V] | object | str,
+@overload
+def vo(
+    pydantic_type: object,
+    /,
+    *constraints: object,
+    name: str,
+    module: str | None = None,
+    sensitive: bool = False,
+) -> type[PydanticVO[Any]]: ...
+
+
+def vo(
+    name_or_type: str | object,
     /,
     *constraints: object,
     name: str | None = None,
     module: str | None = None,
     sensitive: bool = False,
-) -> type[PydanticVO[V]]:
+) -> type[PydanticVO[Any]]:
     """Create a flat ``PydanticVO`` type in one line.
 
     Preferred (Enum-like, name first)::
@@ -291,7 +313,7 @@ def vo[V](
     For composite VOs with multiple fields declare a :class:`PydanticVO`
     subclass with field annotations.
     """
-    vo_name, pydantic_type, constraints = _parse_vo_args(type_or_name, constraints, name)
+    vo_name, pydantic_type, constraints = _parse_vo_args(name_or_type, constraints, name)
     resolved = _resolve_pydantic_type(pydantic_type, constraints)
     namespace = _vo_namespace(name=vo_name, resolved_type=resolved, module=module, stacklevel=2)
     bases: tuple[type[Any], ...] = (SensitiveValueObject, PydanticVO) if sensitive else (PydanticVO,)

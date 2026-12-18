@@ -3,6 +3,7 @@ from collections.abc import Callable
 from typing import Annotated, Any
 
 import pytest
+from annotated_types import Gt, Lt, MinLen
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from yaddd.domain import SensitiveValueObject, ValueObject
@@ -133,6 +134,49 @@ def test_vo_factory_legacy_name_kwarg():
 
     assert legacy.__name__ == "LegacyPositive"
     assert legacy(1).value == 1
+
+
+def test_vo_factory_accepts_multiple_inline_constraints():
+    percent = vo("Percent", int, Gt(0), Lt(100))
+
+    assert percent(50).value == 50
+    for invalid in (0, 100):
+        with pytest.raises(ValidationError):
+            percent(invalid)
+
+
+def test_vo_factory_appends_constraints_to_annotated_type():
+    bounded = vo("Bounded", Annotated[int, Gt(0)], Lt(10))
+
+    assert bounded(5).value == 5
+    for invalid in (0, 10):
+        with pytest.raises(ValidationError):
+            bounded(invalid)
+
+
+def test_vo_factory_sets_declaring_module():
+    created = vo("DeclaredHere", str, MinLen(1))
+
+    assert created.__module__ == __name__
+
+
+def test_vo_factory_rejects_invalid_arguments():
+    with pytest.raises(TypeError, match="missing pydantic type"):
+        vo("MissingType")
+    with pytest.raises(TypeError, match="missing required argument: 'name'"):
+        vo(int)
+    with pytest.raises(TypeError, match="conflicting name"):
+        vo("First", int, name="Second")
+    with pytest.raises(ValueError, match="non-empty name"):
+        vo("", int)
+
+
+def test_flat_vo_without_pydantic_type_raises_type_error():
+    class Undeclared(PydanticVO[int]):
+        pass
+
+    with pytest.raises(TypeError, match="must define `pydantic_type`"):
+        Undeclared(1)
 
 
 class Money(PydanticVO):

@@ -132,7 +132,9 @@ python-version = "3.12"
 
 [[tool.ty.overrides]]
 include = ["app/**/*.py", "tests/**/*.py"]
-rules = { "unknown-argument" = "ignore" }
+# `vo(...)` constructs PydanticVO subclasses at runtime; type checkers only
+# accept class statements in type positions (`reference: OrderReference`).
+rules = { "unknown-argument" = "ignore", "invalid-type-form" = "ignore" }
 
 [[tool.ty.overrides]]
 include = ["tests/integration/test_broker.py", "tests/contract/test_contracts.py"]
@@ -144,6 +146,8 @@ typeCheckingMode = "strict"
 include = ["app", "tests"]
 # Redis stubs expose partially-unknown kwargs; suppress rather than add inline pragmas.
 reportUnknownMemberType = "none"
+# `vo(...)` factory assignments hold `type[PydanticVO[V]]` at runtime.
+reportInvalidTypeForm = "none"
 executionEnvironments = [{ root = ".", reportCallIssue = "none" }]
 
 [tool.uv.sources]

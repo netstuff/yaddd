@@ -6,10 +6,12 @@ branch to another scenario. Dependencies arrive through the constructor — the
 composition root wires repositories, the unit of work and notification ports.
 """
 
+from typing import cast
 from uuid import uuid4
 
 from yaddd import Argument, Scenario, State, Variable, step
 from yaddd.application.handlers import Context, Skip
+from yaddd_pydantic import PydanticVO
 
 from app.application.commands import PlaceOrder
 from app.application.dto import OrderDTO
@@ -59,7 +61,9 @@ def _should_apply_discount(context: Context[OrderScenarioState]) -> bool:
     order = context.state.order
     if order is None:
         return False
-    return order.total.value >= MINIMUM_DISCOUNT_TOTAL
+    # `vo(...)` builds the VO class at runtime, so narrow `Order.total` for static checkers.
+    total = cast("PydanticVO[int]", order.total).value
+    return total >= MINIMUM_DISCOUNT_TOTAL
 
 
 def _has_card_token(context: Context[OrderScenarioState]) -> bool:
@@ -85,7 +89,7 @@ class ApplyDiscountAction:
         order = context.state.order
         if order is None:
             return context.state
-        discounted_total = int(order.total.value * DISCOUNT_RATE)
+        discounted_total = int(cast("PydanticVO[int]", order.total).value * DISCOUNT_RATE)
         context.state.order = Order(
             id=order.id,
             reference=order.reference,

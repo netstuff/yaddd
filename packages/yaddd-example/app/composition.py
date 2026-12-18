@@ -20,11 +20,11 @@ from yaddd_sqlalchemy import DatabaseCheck
 
 from app.application.commands import MarkOrderPaid, PlaceOrder
 from app.application.dto import OrderDTO
-from app.application.services import MarkOrderPaidService, PlaceOrderService
 from app.application.mappers import OrderMapper
 from app.application.notifications import NotificationSender
-from app.application.projections import OrderPlacedProjector
 from app.application.projection_stores import OrderPlacementStore
+from app.application.projections import OrderPlacedProjector
+from app.application.services import MarkOrderPaidService, PlaceOrderService
 from app.application.uow import OrderUnitOfWork
 from app.infrastructure.adapters.notification_sender import NoOpNotificationSender
 from app.infrastructure.config.constants import ProcessSuffix

@@ -7,8 +7,8 @@ from pydantic import TypeAdapter
 
 from app.application.dto import OrderPayloadKey, OrderPlacement
 from app.application.messaging import EnvelopeKey, EventEnvelope, jsonify
-from app.application.projections import OrderPlacedProjector
 from app.application.projection_stores import OrderPlacementStore
+from app.application.projections import OrderPlacedProjector
 from app.domain.orders.events import OrderPaid, OrderPlaced
 from app.domain.orders.value_objects import Money, OrderReference
 

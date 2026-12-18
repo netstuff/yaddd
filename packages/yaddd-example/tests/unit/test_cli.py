@@ -24,7 +24,7 @@ from app.infrastructure.database.models import orders_table
 from app.infrastructure.database.uow import drop_schema
 from app.infrastructure.health import BROKER_CHECK_NAME
 from app.presentation.worker.cli import WorkerCli, build_parser
-from app.presentation.worker.constants import WorkerSubcommand, WorkerErrorMessages
+from app.presentation.worker.constants import WorkerErrorMessages, WorkerSubcommand
 from app.presentation.worker.drain import decode_payload, drain_events
 from tests.shared.constants import (
     TEST_BROKER_CHANNEL,
@@ -131,7 +131,9 @@ def test_place_order_reports_a_duplicate_reference(
     WorkerCli(container).run([WorkerSubcommand.PLACE_ORDER, "--reference", TEST_REFERENCE, "--total", str(TEST_TOTAL)])
     capsys.readouterr()
 
-    exit_code = WorkerCli(container).run([WorkerSubcommand.PLACE_ORDER, "--reference", TEST_REFERENCE, "--total", "500"])
+    exit_code = WorkerCli(container).run(
+        [WorkerSubcommand.PLACE_ORDER, "--reference", TEST_REFERENCE, "--total", "500"]
+    )
 
     captured = capsys.readouterr()
     assert exit_code == 1

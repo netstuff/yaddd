@@ -33,9 +33,9 @@ from app.presentation.api.constants import OrderFieldDescription
 from app.presentation.worker.constants import (
     PlaceOrderArg,
     WorkerCliKey,
-    WorkerSubcommand,
     WorkerErrorMessages,
     WorkerLogMessage,
+    WorkerSubcommand,
 )
 from app.presentation.worker.consumers import register_consumers
 from app.presentation.worker.drain import drain_events

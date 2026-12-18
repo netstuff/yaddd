@@ -1,7 +1,7 @@
 # Pydantic value objects
 
 Additive to the base domain rules. This pack relaxes the domain import rule:
-the domain may use `pydantic` and `yaddd_pydantic`.
+the domain may use `pydantic`, `annotated_types` and `yaddd_pydantic`.
 
 - **Overrides the base value-object rule.** Value objects use `yaddd_pydantic`
   bases instead of `yaddd.domain.value_object.*`. They are the sanctioned bases

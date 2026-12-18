@@ -21,4 +21,7 @@ in `[tool.yaddd-linter]` in `pyproject.toml`.
 `yaddd` builds framework classes at runtime, so neither checker sees the
 synthesized keyword-only `__init__` of aggregates, commands, events and DTOs.
 That `unknown-argument` / `reportCallIssue` noise is suppressed centrally in
-`pyproject.toml`, not with inline pragmas.
+`pyproject.toml`, not with inline pragmas. Likewise, `vo(...)` builds
+`PydanticVO` subclasses at runtime, which type checkers reject in type
+positions; `invalid-type-form` / `reportInvalidTypeForm` is suppressed centrally
+for the same reason.

@@ -14,6 +14,18 @@ allow_add = ["yaddd_pydantic"]
 reason = "PydanticRequestSchema and PydanticApplicationResponse are the sanctioned presentation schema bases."
 when = { dependency = "yaddd-pydantic", specifier = ">=0.1" }
 
+[[relaxes]]
+rule = "IMPORTS_APPLICATION"
+allow_add = ["yaddd_pydantic"]
+reason = "Application services and scenarios handle domain value objects built on PydanticVO."
+when = { dependency = "yaddd-pydantic", specifier = ">=0.1" }
+
+[[relaxes]]
+rule = "IMPORTS_TESTING"
+allow_add = ["yaddd_pydantic"]
+reason = "Unit and contract tests exercise PydanticVO value objects through pydantic TypeAdapter and schemas."
+when = { dependency = "yaddd-pydantic", specifier = ">=0.1" }
+
 [rules.PYDANTIC_VO]
 layer = "domain"
 kind = "guidance"

@@ -16,11 +16,11 @@ from yaddd import BusinessRuleViolationError, ConflictError, DomainEvent, Entity
 
 from app.application.commands import MarkOrderPaid, PlaceOrder
 from app.application.dto import OrderDTO
-from app.application.services import MarkOrderPaidService, PlaceOrderService
 from app.application.mappers import OrderMapper
 from app.application.messaging import EventEnvelope
-from app.application.projections import OrderPlacedProjector
 from app.application.projection_stores import OrderPlacementStore
+from app.application.projections import OrderPlacedProjector
+from app.application.services import MarkOrderPaidService, PlaceOrderService
 from app.application.uow import OrderUnitOfWork
 from app.domain.orders.aggregates.order import Order
 from app.domain.orders.constants import OrderStatus
