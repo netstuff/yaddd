@@ -1,6 +1,6 @@
 schema = 1
 name = "yaddd-pydantic"
-version = "0.3.2"
+version = "0.3.3"
 
 [[relaxes]]
 rule = "IMPORTS_DOMAIN"

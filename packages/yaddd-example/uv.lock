@@ -637,12 +637,12 @@ wheels = [
 
 [[package]]
 name = "yaddd"
-version = "0.7.0"
+version = "0.7.2"
 source = { editable = "../yaddd" }
 
 [[package]]
 name = "yaddd-agents"
-version = "0.2.2"
+version = "0.2.3"
 source = { editable = "../yaddd-agents" }
 
 [[package]]
@@ -728,7 +728,7 @@ typechecking = [
 
 [[package]]
 name = "yaddd-pydantic"
-version = "0.3.2"
+version = "0.3.3"
 source = { editable = "../yaddd-pydantic" }
 dependencies = [
     { name = "pydantic" },

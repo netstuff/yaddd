@@ -1,6 +1,6 @@
 [project]
 name = "yaddd-linter"
-version = "0.3.2"
+version = "0.4.0"
 description = "DDD-aware linter for yaddd projects."
 readme = "README.md"
 requires-python = ">=3.12"
