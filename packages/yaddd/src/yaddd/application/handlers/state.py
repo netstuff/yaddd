@@ -122,9 +122,7 @@ def _collect_fields(
     annotations = namespace.get("__annotations__", {})
     for attr_name, attr_value in list(namespace.items()):
         if isinstance(attr_value, (_ArgumentSpec, _VariableSpec)):
-            current_fields[attr_name] = _build_field(
-                attr_name, attr_value, annotations.get(attr_name)
-            )
+            current_fields[attr_name] = _build_field(attr_name, attr_value, annotations.get(attr_name))
             del namespace[attr_name]
 
     fields = {**base_fields, **current_fields}

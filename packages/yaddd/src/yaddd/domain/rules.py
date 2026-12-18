@@ -47,11 +47,11 @@ class _FnRule[C](BusinessRule[C]):
         return bool(self.fn(candidate))
 
     @property
-    def __name__(self) -> str:
+    def _name(self) -> str:
         return getattr(self.fn, "__name__", type(self).__name__)
 
     def __repr__(self) -> str:
-        return self.__name__
+        return self._name
 
 
 @overload
@@ -60,7 +60,9 @@ def rule[C](fn: Predicate[C], /, *, message: str = "") -> BusinessRule[C]: ...
 def rule[C](*, message: str = "") -> Callable[[Predicate[C]], BusinessRule[C]]: ...
 
 
-def rule[C](fn: Predicate[C] | None = None, /, *, message: str = "") -> BusinessRule[C] | Callable[[Predicate[C]], BusinessRule[C]]:
+def rule[C](
+    fn: Predicate[C] | None = None, /, *, message: str = ""
+) -> BusinessRule[C] | Callable[[Predicate[C]], BusinessRule[C]]:
     """Lift a callable into a :class:`BusinessRule`.
 
     Use for simple rules::

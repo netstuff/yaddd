@@ -1,7 +1,6 @@
 """Pydantic v2 value objects: VOs as first-class field types in pydantic models."""
 
 import inspect
-import sys
 from collections.abc import Mapping
 from typing import Annotated, Any, ClassVar, Self, cast, get_args, get_origin, overload
 
@@ -75,7 +74,7 @@ class PydanticVO[V](ValueObject[V]):
             # Flat VO: declared pydantic_type, no composite fields.
             cls._adapter_instance = None
             return
-        payload_type = create_model(
+        payload_type: type[BaseModel] = create_model(
             f"{cls.__name__}Payload",
             __config__=ConfigDict(frozen=True, extra="forbid"),
             **fields,
@@ -153,8 +152,6 @@ class PydanticVO[V](ValueObject[V]):
             cls._adapter_instance = adapter
         return cast("TypeAdapter[Any]", adapter)
 
-
-
     @classmethod
     def _accept(cls, value: Any) -> Self:
         """Pass VO instances through; validate raw values into VOs."""
@@ -167,13 +164,14 @@ class PydanticVO[V](ValueObject[V]):
 
 
 def _resolve_pydantic_type(pydantic_type: type[Any] | object, constraints: tuple[object, ...]) -> Any:
-    resolved = pydantic_type
+    resolved: Any = pydantic_type
     if constraints:
+        annotated = cast("Any", Annotated)
         if get_origin(pydantic_type) is Annotated:
             base, *existing = get_args(pydantic_type)
-            resolved = Annotated.__getitem__((base, *existing, *constraints))
+            resolved = annotated[(base, *existing, *constraints)]
         else:
-            resolved = Annotated.__getitem__((pydantic_type, *constraints))
+            resolved = annotated[(pydantic_type, *constraints)]
     return resolved
 
 
@@ -204,8 +202,12 @@ def _vo_namespace(
     if not name:
         raise ValueError("vo() requires a non-empty name")
     if module is None:
-        frame = sys._getframe(stacklevel)
-        module = frame.f_globals.get("__name__", __name__)
+        frame = inspect.currentframe()
+        for _ in range(stacklevel):
+            if frame is None:
+                break
+            frame = frame.f_back
+        module = frame.f_globals.get("__name__", __name__) if frame is not None else __name__
     return {
         "pydantic_type": resolved_type,
         "__module__": module,
@@ -218,6 +220,7 @@ def _vo_namespace(
 def vo[V](
     name: str,
     pydantic_type: type[V] | object,
+    /,
     *constraints: object,
     module: str | None = None,
     sensitive: bool = False,
@@ -227,6 +230,7 @@ def vo[V](
 @overload
 def vo[V](
     pydantic_type: type[V] | object,
+    /,
     *constraints: object,
     name: str,
     module: str | None = None,
@@ -236,6 +240,7 @@ def vo[V](
 
 def vo[V](
     type_or_name: type[V] | object | str,
+    /,
     *constraints: object,
     name: str | None = None,
     module: str | None = None,
@@ -293,11 +298,12 @@ def vo[V](
     return type(vo_name, bases, namespace)
 
 
-def _collect_composite_fields(cls: type[PydanticVO[Any]]) -> dict[str, tuple[Any, Any]]:
+def _collect_composite_fields(cls: type[PydanticVO[Any]]) -> dict[str, Any]:
     """Collect field annotations from a composite ``PydanticVO`` subclass."""
-    fields: dict[str, tuple[Any, Any]] = {}
-    for klass in reversed(cls.__mro__):
-        if not issubclass(klass, PydanticVO) or klass is PydanticVO:
+    fields: dict[str, Any] = {}
+    mro = cast("tuple[type[Any], ...]", cls.__mro__)
+    for klass in reversed(mro):
+        if klass is PydanticVO or PydanticVO not in klass.__mro__:
             continue
         names = inspect.get_annotations(klass, eval_str=True)
         if not names:

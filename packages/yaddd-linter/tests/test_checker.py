@@ -9,6 +9,7 @@ from yaddd_linter.checker import (
     ApplicationBaseChecker,
     ApplicationSerializationChecker,
     DomainClassRoleChecker,
+    EntityPlacementChecker,
     LayerIsolationChecker,
     ModuleShapeChecker,
     PresentationSchemaChecker,
@@ -956,7 +957,6 @@ class PlaceOrderRequest(BaseModel):
         assert violations[0].code == "YDDD009"
 
 
-
 class TestDomainClassRoleChecker:
     def test_enum_allowed_only_in_constants(self, tmp_path: Path) -> None:
         source = """
@@ -1025,6 +1025,17 @@ class Status:
         assert len(violations) == 1
         assert violations[0].code == "YDDD012"
 
+    def test_entity_in_entities_package_allowed(self, tmp_path: Path) -> None:
+        source = """
+from yaddd import Entity
+
+
+class OrderLine(Entity):
+    quantity: int
+"""
+        path = _tmp_file(tmp_path, "app/domain/orders/entities/order_line.py", source)
+        assert DomainClassRoleChecker().check(path, source) == []
+
     def test_random_domain_module_class_forbidden(self, tmp_path: Path) -> None:
         source = """
 class Something:
@@ -1034,6 +1045,7 @@ class Something:
         violations = DomainClassRoleChecker().check(path, source)
         assert len(violations) == 1
         assert violations[0].code == "YDDD012"
+
 
 class TestModuleShapeChecker:
     def test_grab_bag_module_name_flagged(self, tmp_path: Path) -> None:
@@ -1136,4 +1148,156 @@ class HealthRenderer:
 """
         path = _tmp_file(tmp_path, "app/presentation/worker/health.py", source)
         violations = ApplicationSerializationChecker().check(path, source)
+        assert len(violations) == 0
+
+
+class TestEntityPlacementChecker:
+    def test_entity_in_aggregates_flagged(self, tmp_path: Path) -> None:
+        source = """
+from yaddd import Entity
+
+
+class OrderLine(Entity):
+    quantity: int
+"""
+        path = _tmp_file(tmp_path, "app/domain/orders/aggregates/order_line.py", source)
+        violations = EntityPlacementChecker().check(path, source)
+        assert len(violations) == 1
+        assert violations[0].code == "YDDD013"
+        assert "OrderLine" in violations[0].message
+        assert "aggregates package holds only aggregates" in violations[0].message
+
+    def test_entity_outside_entities_package_flagged(self, tmp_path: Path) -> None:
+        source = """
+from yaddd import Entity
+
+
+class OrderLine(Entity):
+    quantity: int
+"""
+        path = _tmp_file(tmp_path, "app/domain/orders/models.py", source)
+        violations = EntityPlacementChecker().check(path, source)
+        assert len(violations) == 1
+        assert violations[0].code == "YDDD013"
+
+    def test_entity_in_entities_module_allowed(self, tmp_path: Path) -> None:
+        source = """
+from yaddd import Entity
+
+
+class OrderLine(Entity):
+    quantity: int
+"""
+        path = _tmp_file(tmp_path, "app/domain/orders/entities.py", source)
+        violations = EntityPlacementChecker().check(path, source)
+        assert len(violations) == 0
+
+    def test_entity_in_deeply_nested_entities_module_flagged(self, tmp_path: Path) -> None:
+        source = """
+from yaddd import Entity
+
+
+class OrderLine(Entity):
+    quantity: int
+"""
+        path = _tmp_file(tmp_path, "app/domain/orders/sub/entities.py", source)
+        violations = EntityPlacementChecker().check(path, source)
+        assert len(violations) == 1
+        assert violations[0].code == "YDDD013"
+        assert "next to aggregates/" in violations[0].message
+
+    def test_entity_in_deeply_nested_entities_package_flagged(self, tmp_path: Path) -> None:
+        source = """
+from yaddd import Entity
+
+
+class OrderLine(Entity):
+    quantity: int
+"""
+        path = _tmp_file(tmp_path, "app/domain/orders/sub/entities/order_line.py", source)
+        violations = EntityPlacementChecker().check(path, source)
+        assert len(violations) == 1
+        assert violations[0].code == "YDDD013"
+
+    def test_entity_in_slice_first_layout_allowed(self, tmp_path: Path) -> None:
+        source = """
+from yaddd import Entity
+
+
+class OrderLine(Entity):
+    quantity: int
+"""
+        path = _tmp_file(tmp_path, "app/orders/domain/entities.py", source)
+        violations = EntityPlacementChecker().check(path, source)
+        assert len(violations) == 0
+
+    def test_entity_in_entities_package_allowed(self, tmp_path: Path) -> None:
+        source = """
+from yaddd import Entity
+
+
+class OrderLine(Entity):
+    quantity: int
+"""
+        path = _tmp_file(tmp_path, "app/domain/orders/entities/order_line.py", source)
+        violations = EntityPlacementChecker().check(path, source)
+        assert len(violations) == 0
+
+    def test_aggregate_root_in_aggregates_allowed(self, tmp_path: Path) -> None:
+        source = """
+from yaddd import AggregateRoot
+
+
+class Order(AggregateRoot):
+    status: str
+"""
+        path = _tmp_file(tmp_path, "app/domain/orders/aggregates/order.py", source)
+        violations = EntityPlacementChecker().check(path, source)
+        assert len(violations) == 0
+
+    def test_entity_subclass_of_aggregate_root_allowed(self, tmp_path: Path) -> None:
+        source = """
+from yaddd import AggregateRoot, Entity
+
+
+class Order(Entity, AggregateRoot):
+    status: str
+"""
+        path = _tmp_file(tmp_path, "app/domain/orders/aggregates/order.py", source)
+        violations = EntityPlacementChecker().check(path, source)
+        assert len(violations) == 0
+
+    def test_abstract_entity_base_allowed(self, tmp_path: Path) -> None:
+        source = """
+from abc import ABC
+
+from yaddd import Entity
+
+
+class BaseEntity(Entity, ABC):
+    pass
+"""
+        path = _tmp_file(tmp_path, "app/domain/shared/base.py", source)
+        violations = EntityPlacementChecker().check(path, source)
+        assert len(violations) == 0
+
+    def test_non_domain_layer_skipped(self, tmp_path: Path) -> None:
+        source = """
+from yaddd import Entity
+
+
+class OrderLine(Entity):
+    quantity: int
+"""
+        path = _tmp_file(tmp_path, "app/application/orders.py", source)
+        violations = EntityPlacementChecker().check(path, source)
+        assert len(violations) == 0
+
+    def test_plain_class_in_domain_skipped(self, tmp_path: Path) -> None:
+        source = """
+class Money:
+    amount: int
+"""
+        path = _tmp_file(tmp_path, "app/domain/orders/value_objects.py", source)
+        violations = EntityPlacementChecker().check(path, source)
         assert len(violations) == 0

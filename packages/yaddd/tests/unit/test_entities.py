@@ -130,4 +130,3 @@ def test_invariants_decorator_requires_at_least_one_rule():
         @invariants()
         class O(Entity):
             id: UUID
-

@@ -29,9 +29,7 @@ class ScenarioSequenceRenderer:
             target_actor = self._actor_for(edge.target, model)
             label = edge.label or "step"
             if source_actor and target_actor:
-                lines.append(
-                    f"{self._options.indent}{source_actor}->>{target_actor}: {label}"
-                )
+                lines.append(f"{self._options.indent}{source_actor}->>{target_actor}: {label}")
             elif source_actor and current_actor != source_actor:
                 current_actor = source_actor
                 lines.append(f"{self._options.indent}Note over {source_actor}: {label}")

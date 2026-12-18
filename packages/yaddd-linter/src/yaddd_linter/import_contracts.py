@@ -33,7 +33,7 @@ from importlinter.contracts.forbidden import ForbiddenContract
 from importlinter.domain import helpers
 
 from yaddd_linter.config import LayerPolicy
-from yaddd_linter.layers import ALLOWED_IMPORTS, LAYER_BY_NAME
+from yaddd_linter.layers import ALLOWED_IMPORTS, DOMAIN_ALLOWED_THIRD_PARTY, LAYER_BY_NAME
 from yaddd_linter.rules import Violation
 
 # ``ForbiddenContract.check`` relies on import-linter's settings (timer, …),
@@ -41,10 +41,6 @@ from yaddd_linter.rules import Violation
 configure()
 
 TESTING = "testing"
-
-#: Third-party packages the domain layer may import when no policy is configured
-#: (mirrors ``checker._DOMAIN_ALLOWED_THIRD_PARTY``).
-DEFAULT_DOMAIN_THIRD_PARTY: frozenset[str] = frozenset({"pydantic", "yaddd_pydantic"})
 
 #: Framework packages whose layers are checked like the project's own:
 #: ``app.domain`` must not import ``yaddd.infrastructure`` either.
@@ -212,7 +208,7 @@ def effective_policies(configured: Mapping[str, LayerPolicy] | None) -> dict[str
     for layer, allowed in ALLOWED_IMPORTS.items():
         if layer.name == "unknown":
             continue
-        third_party = DEFAULT_DOMAIN_THIRD_PARTY if layer.name == "domain" else None
+        third_party = DOMAIN_ALLOWED_THIRD_PARTY if layer.name == "domain" else None
         policies[layer.name] = EffectivePolicy(frozenset(a.name for a in allowed), third_party)
     for name, policy in (configured or {}).items():
         policies[name] = EffectivePolicy(policy.imports, policy.third_party)
@@ -384,8 +380,31 @@ def _snapshot(layout: ProjectLayout) -> Snapshot:
     return tuple(entries)
 
 
+@contextmanager
+def _without_cached_modules(root_packages: Sequence[str]) -> Generator[None]:
+    """Evict same-named packages from ``sys.modules`` while grimp scans the project.
+
+    Test runners and host apps may already have imported a package named like a
+    linted root package (e.g. ``tests``); grimp would reuse its ``__path__``.
+    """
+    cached = {
+        name: module
+        for name, module in list(sys.modules.items())
+        if name in root_packages or name.startswith(tuple(f"{pkg}." for pkg in root_packages))
+    }
+    for name in cached:
+        sys.modules.pop(name, None)
+    try:
+        yield
+    finally:
+        for name in list(sys.modules):
+            if name in root_packages or name.startswith(tuple(f"{pkg}." for pkg in root_packages)):
+                sys.modules.pop(name, None)
+        sys.modules.update(cached)
+
+
 def _build_graph(layout: ProjectLayout) -> tuple[grimp.ImportGraph, tuple[str, ...]]:
-    with _on_sys_path(layout.import_root):
+    with _on_sys_path(layout.import_root), _without_cached_modules(layout.root_packages):
         framework = tuple(_available_framework_packages(layout.root_packages))
         try:
             graph = grimp.build_graph(

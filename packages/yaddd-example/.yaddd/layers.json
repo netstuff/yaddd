@@ -13,6 +13,7 @@
         "domain"
       ],
       "third_party": [
+        "annotated_types",
         "pydantic",
         "yaddd_pydantic"
       ]

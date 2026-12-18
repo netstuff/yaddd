@@ -7,10 +7,15 @@ Additive to the core rules. Never relaxes core rules; on conflict, core wins.
   explicitly sanctions them (`YDDD004`).
 - **Aggregates live in `domain/<slice>/aggregates/`**, one aggregate per
   module. The module name matches the aggregate name in snake_case:
-  `aggregates/order.py` for `Order`. The module contains nothing but the
-  aggregate itself — entities, value objects, constants, rules and helpers
-  live in their own modules (`entities.py`, `value_objects.py`,
-  `constants.py`, `rules.py`) and are imported (`YDDD008`).
+  `aggregates/order.py` for `Order`. The package holds only aggregates —
+  value objects, constants, rules and helpers live in their own modules
+  (`value_objects.py`, `constants.py`, `rules.py`) and are imported
+  (`YDDD008`).
+- **Entities live next to `aggregates/`, never inside it.** An entity gets a
+  module in `domain/<slice>/entities/` (a package, one entity per module) or,
+  as the only alternative, a single `domain/<slice>/entities.py` module — both
+  at the same level as `aggregates/`. The `aggregates` package holds only
+  `AggregateRoot` subclasses (`YDDD013`).
 - **Aggregates and entities subclass the framework bases.** An aggregate
   inherits `yaddd.AggregateRoot`, an entity inherits `yaddd.Entity` — never a
   bare `@dataclass`. The bases wire in invariant checks, identity equality and
@@ -25,11 +30,12 @@ Additive to the core rules. Never relaxes core rules; on conflict, core wins.
   these bases with its own sanctioned VO base.
 - **Every domain class has an explicit role (`YDDD012`).** No ad-hoc/plain
   classes in the domain layer. Use role modules:
-  `aggregates/` for `AggregateRoot`/`Entity`, `value_objects.py` for value
-  objects, `events.py` for `DomainEvent`, `rules.py` for
-  `BusinessRule`/`Specification` (and `Protocol` dependencies of rules),
-  `repositories.py` for repository ports, `services.py`/`factories.py` for
-  `DomainService`/`Factory`, and `constants.py` for domain vocabulary.
+  `aggregates/` for `AggregateRoot`, `entities/` or `entities.py` for `Entity`
+  (`YDDD013`), `value_objects.py` for value objects, `events.py` for
+  `DomainEvent`, `rules.py` for `BusinessRule`/`Specification` (and `Protocol`
+  dependencies of rules), `repositories.py` for repository ports,
+  `services.py`/`factories.py` for `DomainService`/`Factory`, and
+  `constants.py` for domain vocabulary.
 - **Business-rule names are imperative.** A rule describes the constraint that
   must hold: `total_must_be_positive` / `TotalMustBePositive` or
   `order_must_be_placed` / `OrderMustBePlaced`, never `positive_total` or

@@ -42,8 +42,13 @@ LAYER_BY_NAME: dict[str, Layer] = {
     "presentation": PRESENTATION,
 }
 
+# Third-party modules the domain layer may import besides ``yaddd`` itself:
+# the pydantic serialization stack behind ``PydanticVO`` (``annotated_types``
+# constraints and ``pydantic.Field`` included).
+DOMAIN_ALLOWED_THIRD_PARTY: frozenset[str] = frozenset({"annotated_types", "pydantic", "yaddd_pydantic"})
 
-def _directories_below_import_root(parts: list[str]) -> list[str]:
+
+def directories_below_import_root(parts: list[str]) -> list[str]:
     """Return the directory segments that live under the project's import root.
 
     A ``src``-layout project imports from ``src``, so only the segments below
@@ -75,7 +80,7 @@ def layer_from_path(path: Path) -> Layer:
     if "yaddd_sqlalchemy" in parts or "yaddd_pydantic" in parts:
         return INFRASTRUCTURE
 
-    for directory in _directories_below_import_root(parts):
+    for directory in directories_below_import_root(parts):
         layer = LAYER_BY_NAME.get(directory)
         if layer is not None:
             return layer

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Callable, overload
+from typing import Callable, cast, overload
 
 
 __all__ = ["Predicate", "Specification", "spec"]
@@ -72,7 +72,7 @@ def spec[C](predicate: Predicate[C] | None = None, /) -> Specification[C] | Call
 
     def wrap(fn: Predicate[C]) -> Specification[C]:
         if isinstance(fn, Specification):
-            return fn
+            return cast("Specification[C]", fn)
         return _FnSpec(fn)
 
     if predicate is None:
@@ -81,7 +81,9 @@ def spec[C](predicate: Predicate[C] | None = None, /) -> Specification[C] | Call
 
 
 def _as_spec[C](value: Predicate[C]) -> Specification[C]:
-    return value if isinstance(value, Specification) else _FnSpec(value)
+    if isinstance(value, Specification):
+        return cast("Specification[C]", value)
+    return _FnSpec(value)
 
 
 @dataclass(frozen=True, slots=True)

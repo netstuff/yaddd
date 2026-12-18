@@ -465,4 +465,3 @@ async def test_callable_step_can_be_reused_across_scenarios_and_orders():
 
     assert add_then_mul == 6  # (0 + 2) * 3
     assert mul_then_add == 2  # (0 * 3) + 2
-

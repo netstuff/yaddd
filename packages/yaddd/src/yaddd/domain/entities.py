@@ -40,7 +40,7 @@ def invariants[T: type["Entity"]](*rules: BusinessRule[Any]) -> Callable[[T], T]
     validated = _ensure_rules(rules)
 
     def decorator(cls: T) -> T:
-        cls.INVARIANTS = validated
+        cast("type[Entity]", cls).INVARIANTS = validated
         return cls
 
     return decorator

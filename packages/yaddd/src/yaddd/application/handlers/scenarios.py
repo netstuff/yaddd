@@ -352,9 +352,7 @@ class ScenarioRunner[State]:
             duration_ms = (monotonic() - started_at) * 1000
 
             if isinstance(result, Branch):
-                await self._trace(
-                    context, name, step, skipped=False, duration_ms=duration_ms, branch=True
-                )
+                await self._trace(context, name, step, skipped=False, duration_ms=duration_ms, branch=True)
                 branch = cast(Branch[State], result)
                 target = self._resolve(branch.target, context)
                 await self._execute(target, context)
@@ -370,9 +368,7 @@ class ScenarioRunner[State]:
             await self._trace(context, name, step, skipped=False, duration_ms=duration_ms)
 
             if step.branch_to is not None:
-                await self._trace(
-                    context, name, step, skipped=False, duration_ms=duration_ms, branch=True
-                )
+                await self._trace(context, name, step, skipped=False, duration_ms=duration_ms, branch=True)
                 target = self._resolve(step.branch_to, context)
                 await self._execute(target, context)
                 return

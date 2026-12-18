@@ -74,7 +74,12 @@ def test_build_contracts_from_default_matrix() -> None:
     assert domain.type == "forbidden"
     assert domain.options["forbidden_modules"] == ["app.application", "app.infrastructure"]
     assert domain.options["allow_indirect_imports"] == "true"
-    assert by_name[("domain", "YDDD004")].options["allowed_packages"] == ["pydantic", "yaddd", "yaddd_pydantic"]
+    assert by_name[("domain", "YDDD004")].options["allowed_packages"] == [
+        "annotated_types",
+        "pydantic",
+        "yaddd",
+        "yaddd_pydantic",
+    ]
     # Infrastructure may import everything present, and any third-party package by default.
     assert ("infrastructure", "YDDD003") not in by_name
     assert ("infrastructure", "YDDD004") not in by_name

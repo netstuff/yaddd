@@ -4,8 +4,8 @@ version = "0.3.2"
 
 [[relaxes]]
 rule = "IMPORTS_DOMAIN"
-allow_add = ["pydantic", "yaddd_pydantic"]
-reason = "PydanticVO is the sanctioned value-object base, and pydantic.Field declares its constraints."
+allow_add = ["annotated_types", "pydantic", "yaddd_pydantic"]
+reason = "PydanticVO is the sanctioned value-object base; annotated_types and pydantic.Field declare its constraints."
 when = { dependency = "yaddd-pydantic", specifier = ">=0.1" }
 
 [[relaxes]]

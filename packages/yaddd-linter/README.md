@@ -9,8 +9,9 @@ DDD-aware static analysis for [yaddd](https://github.com/netstuff/yaddd) project
 - **YDDD003** — Layer isolation violation between core layers (e.g. domain imports application).
 - **YDDD004** — A layer imports a third-party module outside its allowlist. By default
   only the domain layer is restricted (to stdlib, `yaddd` itself, and the pydantic
-  serialization stack behind `PydanticVO`, which is documented as a domain base class);
-  `.yaddd/layers.json` can set an allowlist for any layer.
+  serialization stack behind `PydanticVO` — `pydantic`, `yaddd_pydantic` and
+  `annotated_types` for field constraints); `.yaddd/layers.json` can set an allowlist
+  for any layer.
 - **YDDD005** — A yaddd plugin imports another yaddd plugin (e.g. `yaddd_sqlalchemy` imports `yaddd_pydantic`).
 - **YDDD006** — A class in `domain/<slice>/aggregates/` does not inherit from `AggregateRoot`/`Entity`
   (a bare dataclass skips invariant checks, identity equality and the event stream).
@@ -33,13 +34,18 @@ DDD-aware static analysis for [yaddd](https://github.com/netstuff/yaddd) project
 - **YDDD011** — Transport rendering in the application layer: a method named `to_payload`,
   `to_json` or `to_jsonable` on an application-layer class. The application layer exposes data;
   rendering into wire formats lives in presentation/infrastructure adapters.
-
 - **YDDD012** — Domain class role violation: a class in the domain layer is declared outside its
-  allowed role module or does not use an allowed domain abstraction. Aggregates/entities stay in
-  `aggregates/`; value objects in `value_objects.py`; events in `events.py`; rules/specifications
+  allowed role module or does not use an allowed domain abstraction. Aggregates stay in
+  `aggregates/`; entities in `entities/` or `entities.py` (placement enforced by YDDD013);
+  value objects in `value_objects.py`; events in `events.py`; rules/specifications
   (and rule dependency Protocols) in `rules.py`; repository ports in `repositories.py`;
   services/factories in their modules; and closed vocabularies (`Enum`/`StrEnum`/`IntEnum` or
   literal constant-holder classes) only in `constants.py`. Plain ad-hoc domain classes are forbidden.
+- **YDDD013** — Domain entity placement: an `Entity` subclass (that is not an `AggregateRoot`)
+  declared outside the entities location — inside `domain/<slice>/aggregates/`, anywhere else in
+  the domain layer, or nested deeper than the slice directory. The `aggregates` package holds only
+  aggregates; entities live in `domain/<slice>/entities/` (a package) or `domain/<slice>/entities.py`
+  (a single module) — always at the same level as `aggregates/`.
 
 ## Usage
 

@@ -14,10 +14,12 @@ from yaddd_linter.layers import (
     ALLOWED_IMPORTS,
     APPLICATION,
     DOMAIN,
+    DOMAIN_ALLOWED_THIRD_PARTY,
     PRESENTATION,
     TESTING,
     UNKNOWN,
     Layer,
+    directories_below_import_root,
     is_first_party_path,
     layer_from_module,
     layer_from_path,
@@ -25,13 +27,6 @@ from yaddd_linter.layers import (
 from yaddd_linter.rules import Rule, Violation
 
 _STDLIB_NAMES: frozenset[str] = frozenset(sys.stdlib_module_names)
-
-# Third-party modules the domain layer may import besides ``yaddd`` itself.
-# Value objects are built on ``PydanticVO`` — "subclass PydanticVO in your
-# domain" is documented plugin behaviour — and their constraints are declared
-# with ``pydantic.Field``, so the serialization stack is part of the domain's
-# toolkit even though the plugin's own sources live in infrastructure.
-_DOMAIN_ALLOWED_THIRD_PARTY: frozenset[str] = frozenset({"pydantic", "yaddd_pydantic"})
 
 
 def _matches_third_party(module_name: str, allowed: frozenset[str]) -> bool:
@@ -299,7 +294,7 @@ class LayerIsolationChecker(Rule):
         if policy is not None:
             return _matches_third_party(module, policy.third_party)
         if current_layer.name == "domain":
-            return _matches_third_party(module, _DOMAIN_ALLOWED_THIRD_PARTY)
+            return _matches_third_party(module, DOMAIN_ALLOWED_THIRD_PARTY)
         return True
 
 
@@ -535,6 +530,66 @@ class AggregateModuleChecker(Rule):
         return violations
 
 
+class EntityPlacementChecker(Rule):
+    """Ensure domain entities live in the entities package, never in aggregates."""
+
+    def check(self, path: Path, source: str) -> list[Violation]:
+        if layer_from_path(path) is not DOMAIN:
+            return []
+        in_entities = "entities" in path.parts or path.name == "entities.py"
+        if in_entities and self._at_slice_level(path):
+            return []
+        in_aggregates = "aggregates" in path.parts
+        try:
+            tree = ast.parse(source, filename=str(path))
+        except SyntaxError:
+            return []
+
+        violations: list[Violation] = []
+        for node in tree.body:
+            if not isinstance(node, ast.ClassDef) or _is_abstract_classdef(node):
+                continue
+            bases = _base_names(node)
+            if "Entity" not in bases or "AggregateRoot" in bases:
+                continue
+            if in_aggregates:
+                message = (
+                    f"Domain entity {node.name!r} must not live in the aggregates package; "
+                    "the aggregates package holds only aggregates — move the entity to the entities package"
+                )
+            else:
+                message = (
+                    f"Domain entity {node.name!r} must live in the entities package; "
+                    "move it to domain/<slice>/entities/ or entities.py, next to aggregates/"
+                )
+            violations.append(
+                Violation(
+                    str(path),
+                    node.lineno,
+                    node.col_offset,
+                    "YDDD013",
+                    message,
+                )
+            )
+        return violations
+
+    def _at_slice_level(self, path: Path) -> bool:
+        """Return True when the entities module/package sits next to ``aggregates/``.
+
+        ``entities``/``entities.py`` is valid directly inside the domain
+        directory (slice-first and slice-less layouts) or inside a single
+        slice directory below it — the same level where ``aggregates/`` lives.
+        """
+        parts = list(path.parts)
+        below = directories_below_import_root(parts)
+        if "domain" not in below:
+            return True
+        domain_pos = below.index("domain")
+        if "entities" in below[domain_pos:]:
+            return below.index("entities", domain_pos) - domain_pos <= 2
+        return len(below) - 1 - domain_pos <= 1
+
+
 class ApplicationBaseChecker(Rule):
     """Ensure commands, queries and DTOs subclass the yaddd application bases."""
 
@@ -738,7 +793,7 @@ class DomainClassRoleChecker(Rule):
             return "factories"
         if name == "constants":
             return "constants"
-        if name in {"entities", "entity"}:
+        if name in {"entities", "entity"} or "entities" in parts or "entity" in parts:
             return "entities"
         return "other"
 
