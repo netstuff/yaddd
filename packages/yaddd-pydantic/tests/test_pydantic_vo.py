@@ -6,8 +6,9 @@ import pytest
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from yaddd.domain import SensitiveValueObject, ValueObject
+from yaddd.exceptions import SensitiveValueAccessError
 from yaddd.testing import VoSerializationContract
-from yaddd_pydantic import PydanticVO
+from yaddd_pydantic import PydanticVO, vo
 
 
 class PositiveTotal(PydanticVO[int]):
@@ -81,6 +82,105 @@ def test_sensitive_vo_explicit_dump_contains_raw_value():
 def test_sensitive_vo_constraint_violation_raises():
     with pytest.raises(ValidationError):
         Credentials(password="short")
+
+
+PositiveTotalFlat = vo("PositiveTotalFlat", int, Field(gt=0))
+
+
+class FlatOrderModel(BaseModel):
+    total: PositiveTotalFlat
+
+
+def test_vo_factory_creates_flat_vo_type():
+    total = PositiveTotalFlat(5)
+
+    assert isinstance(total, PydanticVO)
+    assert type(total).__name__ == "PositiveTotalFlat"
+    assert total.value == 5
+
+
+def test_vo_factory_validates_constraints():
+    with pytest.raises(ValidationError):
+        PositiveTotalFlat(0)
+
+
+def test_vo_factory_works_as_pydantic_field():
+    model = FlatOrderModel(total=7)
+
+    assert isinstance(model.total, PositiveTotalFlat)
+    assert model.model_dump() == {"total": 7}
+
+
+SecretFlat = vo("SecretFlat", str, Field(min_length=8), sensitive=True)
+
+
+class SecretFlatModel(BaseModel):
+    token: SecretFlat
+
+
+def test_sensitive_vo_factory_masks_repr_and_dump_behavior():
+    model = SecretFlatModel(token="super-secret-1")
+
+    assert isinstance(model.token, SecretFlat)
+    assert "super-secret-1" not in repr(model)
+    with pytest.raises(SensitiveValueAccessError):
+        str(model.token)
+    assert model.model_dump() == {"token": "super-secret-1"}
+
+
+def test_vo_factory_legacy_name_kwarg():
+    legacy = vo(int, Field(gt=0), name="LegacyPositive")
+
+    assert legacy.__name__ == "LegacyPositive"
+    assert legacy(1).value == 1
+
+
+class Money(PydanticVO):
+    amount: Annotated[int, Field(gt=0)]
+    currency: Annotated[str, Field(min_length=3, max_length=3)]
+
+
+class Payment(BaseModel):
+    price: Money
+
+
+def test_composite_vo_accepts_keyword_fields():
+    money = Money(amount=5, currency="USD")
+
+    assert money.amount == 5
+    assert money.currency == "USD"
+    assert money.value.amount == 5
+
+
+def test_composite_vo_accepts_positional_mapping_and_payload():
+    assert Money(5, "USD") == Money(amount=5, currency="USD")
+    assert Money({"amount": 5, "currency": "USD"}) == Money(amount=5, currency="USD")
+    assert Money(Money(5, "USD").value) == Money(amount=5, currency="USD")
+
+
+def test_composite_vo_validates_fields():
+    with pytest.raises(ValidationError):
+        Money(amount=-1, currency="USD")
+    with pytest.raises(ValidationError):
+        Money(amount=1, currency="US")
+
+
+def test_composite_vo_works_as_pydantic_field():
+    model = Payment(price={"amount": 9, "currency": "EUR"})
+
+    assert isinstance(model.price, Money)
+    assert model.model_dump() == {"price": {"amount": 9, "currency": "EUR"}}
+    assert model.model_dump_json() == '{"price":{"amount":9,"currency":"EUR"}}'
+
+
+def test_composite_vo_json_schema_uses_payload_shape():
+    schema = Payment.model_json_schema()
+
+    price = schema["properties"]["price"]
+    assert price["type"] == "object"
+    assert price["title"] == "Money"
+    assert price["properties"]["amount"]["exclusiveMinimum"] == 0
+    assert price["required"] == ["amount", "currency"]
 
 
 class TestPydanticVoSerialization(VoSerializationContract):

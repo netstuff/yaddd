@@ -330,6 +330,32 @@ Pydantic constraints become VO validation, models accept raw values or VO
 instances, dumps produce primitives, and JSON Schema exposes the primitive
 shape.
 
+For flat one-field VOs use the one-liner factory (like `rule()` for rules).
+Prefer inline constraints so `vo` stays a concise one-liner; `Field(...)` is
+reserved for cases that need field-specific options (such as `pattern`):
+
+```python
+from annotated_types import Gt, MinLen
+from pydantic import Field
+from yaddd_pydantic import vo
+
+PositiveTotal = vo("PositiveTotal", int, Gt(0))
+OrderReference = vo("OrderReference", str, Field(pattern=r"^ORD-[0-9A-F]{8}$"))
+CardToken = vo("CardToken", str, MinLen(8), sensitive=True)
+```
+
+For composite VOs declare fields directly on the class:
+
+```python
+from typing import Annotated
+from annotated_types import Gt, MaxLen, MinLen
+from yaddd_pydantic import PydanticVO
+
+class Money(PydanticVO):
+    amount: Annotated[int, Gt(0)]
+    currency: Annotated[str, MinLen(3), MaxLen(3)]
+```
+
 ```python
 from typing import Annotated
 

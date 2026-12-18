@@ -637,20 +637,21 @@ wheels = [
 
 [[package]]
 name = "yaddd"
-version = "0.6.0"
+version = "0.7.0"
 source = { editable = "../yaddd" }
 
 [[package]]
 name = "yaddd-agents"
-version = "0.2.1"
+version = "0.2.2"
 source = { editable = "../yaddd-agents" }
 
 [[package]]
 name = "yaddd-example"
-version = "0.4.0"
+version = "0.4.1"
 source = { editable = "." }
 dependencies = [
     { name = "aiosqlite" },
+    { name = "annotated-types" },
     { name = "fastapi" },
     { name = "faststream", extra = ["redis"] },
     { name = "pydantic" },
@@ -690,6 +691,7 @@ typechecking = [
 [package.metadata]
 requires-dist = [
     { name = "aiosqlite", specifier = ">=0.20" },
+    { name = "annotated-types", specifier = ">=0.7" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "faststream", extras = ["redis"], specifier = ">=0.6" },
     { name = "pydantic", specifier = ">=2.10" },
@@ -726,7 +728,7 @@ typechecking = [
 
 [[package]]
 name = "yaddd-pydantic"
-version = "0.3.1"
+version = "0.3.2"
 source = { editable = "../yaddd-pydantic" }
 dependencies = [
     { name = "pydantic" },

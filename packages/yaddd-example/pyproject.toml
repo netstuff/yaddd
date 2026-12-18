@@ -25,6 +25,7 @@ dependencies = [
     # sqlite is the default database: the driver is a runtime dependency,
     # not a test one, so the Docker image works with no services.
     "aiosqlite>=0.20",
+    "annotated-types>=0.7",
     "yaddd>=0.6",
     "yaddd-pydantic>=0.3",
     "yaddd-sqlalchemy>=0.3",

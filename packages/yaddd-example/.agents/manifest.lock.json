@@ -5,13 +5,13 @@
   },
   "outputs": {
     ".agents/rules/base/application.md": "d3ef8196faba1300cd75a834ce8409800ad192a34685bc1278d0b25dbfbeae36",
-    ".agents/rules/base/domain.md": "203ec356524e5ba428a92fff26daa29ec5f6391153c3e48b6c068c118dcaf2e0",
+    ".agents/rules/base/domain.md": "12bbdb7aeb56e2c947dc8de78df697ef1336c279216707e21944b06faa7b5e02",
     ".agents/rules/base/infrastructure.md": "ab86174381ff46c7ae98a21d52218d7b70165cb1079d19af5948fb2e40e5da22",
     ".agents/rules/base/presentation.md": "7a301ecffcd57e46931b2543a6a39c8a07c1b9c78c571226128c11b5b478e85f",
     ".agents/rules/base/testing.md": "52020dff93548f6fa3848cc39007318025b017507abe959806757fc45b518ce1",
     ".agents/rules/base/tooling.md": "7e493abf282f01a7669ac0060a9a0d4c4f707dbcfba4184d50887a9d5a47c702",
     ".agents/rules/extensions/yaddd-pydantic/application.md": "2f9480df7917f6969f490af13d7ae537a03437e3701fe274fa48072194baa8b1",
-    ".agents/rules/extensions/yaddd-pydantic/domain.md": "49a5ce5151ad5f1bf4b404a6c24658d82df0514c35ae47f0dd48b864bef3a9ca",
+    ".agents/rules/extensions/yaddd-pydantic/domain.md": "091417c9602db6430d1be11f0dd7d336db9badca7986bc0597f99163aee28568",
     ".agents/rules/extensions/yaddd-pydantic/infrastructure.md": "1056ca32309be0c93e2091148718501ac5e0c3dc299b830333a9d4e02840f741",
     ".agents/rules/extensions/yaddd-pydantic/presentation.md": "6ef511dac7d3eb6b10dc451c3b0a58d8e7a27a662db5a9ab2ef6e5e0739323dc",
     ".agents/rules/extensions/yaddd-sqlalchemy/infrastructure.md": "1e397c3e803e558314a9bf5e68ccbc0645c653940e763d5d26db1a6795259aec",
@@ -25,9 +25,9 @@
       "version": "0.1.1"
     },
     {
-      "manifest_sha256": "e6e547cf89999967d389d6cb9616b9d8b10dce282596f398cd7c64a78df7e5a9",
+      "manifest_sha256": "6259bb19f39a6723979d1fb005173b9d3c4043bc2c79c9c8b19323fa036e6b2a",
       "name": "yaddd-pydantic",
-      "version": "0.3.1"
+      "version": "0.3.2"
     },
     {
       "manifest_sha256": "2456aa31cb6c4dcb58866b0bf851d268ccb396336b05dac46ca08448f3929926",

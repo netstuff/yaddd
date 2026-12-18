@@ -2,7 +2,7 @@
 
 from yaddd_pydantic.health import HealthCheckResponse, HealthResponse
 from yaddd_pydantic.schemas import PydanticApplicationResponse, PydanticRequestSchema
-from yaddd_pydantic.value_objects import PydanticVO
+from yaddd_pydantic.value_objects import PydanticVO, vo
 
 
 __all__ = [
@@ -11,4 +11,5 @@ __all__ = [
     "PydanticApplicationResponse",
     "PydanticRequestSchema",
     "PydanticVO",
+    "vo",
 ]
