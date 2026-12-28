@@ -14,3 +14,7 @@ help:  ## Show this help
 standalone:  ## Copy the template out of the monorepo (NAME=acme [OUTPUT=path])
 	@test -n "$(NAME)" || { echo "usage: make standalone NAME=<project> [OUTPUT=<path>]" >&2; exit 2; }
 	$(PY) scripts/standalone.py "$(NAME)" $(if $(OUTPUT),--output "$(OUTPUT)",)
+
+.PHONY: lint
+lint:  ## Check WPS rules for the yaddd libraries
+	uv run flake8 packages

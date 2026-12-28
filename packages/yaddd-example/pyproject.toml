@@ -4,7 +4,7 @@
 
 [project]
 name = "yaddd-example"
-version = "0.4.1"
+version = "0.5.0"
 description = "Web application skeleton built on yaddd, yaddd-sqlalchemy and yaddd-pydantic."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -52,6 +52,7 @@ dev = [
 ]
 linting = [
     "ruff>=0.8",
+    "wemake-python-styleguide>=1.0,<2",
 ]
 typechecking = [
     "pyright>=1.1.392",
@@ -89,6 +90,14 @@ select = [
     "PT",  # flake8-pytest-style
     "Q",  # flake8-quotes
     "UP",  # pyupgrade
+    "A",  # flake8-builtins: replaces retired WPS125
+    "SIM",  # flake8-simplify: replaces retired WPS500, WPS502, WPS511, WPS521
+    "ISC",  # implicit string concatenation: replaces retired WPS326
+    "RET",  # return statements: replaces retired WPS503, WPS531
+    "PIE",  # misc correctness lints
+    "PL",  # pylint rules, including PLR2004 magic values
+    "RUF",  # Ruff-specific rules, including unused noqa and sorted __all__
+    "TRY",  # exception handling: replaces retired WPS329, WPS415 (TRY003 ignored)
 ]
 ignore = [
     "D",  # docstrings are a style choice, not a rule

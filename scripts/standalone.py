@@ -65,7 +65,8 @@ def _copy(name: str, output: Path, force: bool) -> None:
         if not force:
             raise SystemExit(f"destination already exists: {output} (use --force)")
         shutil.rmtree(output)
-    shutil.copytree(TEMPLATE_ROOT, output, ignore=IGNORE)
+    # Keep relative symlinks (e.g. .claude/skills/wps -> .agents/skills/wps) intact.
+    shutil.copytree(TEMPLATE_ROOT, output, ignore=IGNORE, symlinks=True)
     for path in sorted(output.rglob("*")):
         if path.is_file():
             _rewrite(path, name)

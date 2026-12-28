@@ -1,5 +1,6 @@
 """Unit tests: event envelopes and the projection they feed."""
 
+import json
 from uuid import UUID, uuid4
 
 import pytest
@@ -55,8 +56,6 @@ def test_envelope_round_trips_through_json() -> None:
 
 
 def test_to_message_is_json_serializable() -> None:
-    import json
-
     envelope = EventEnvelope.from_event(make_order_placed())
 
     payload = json.loads(json.dumps(envelope.to_message()))

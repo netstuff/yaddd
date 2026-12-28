@@ -5,6 +5,13 @@ A runnable starting point for a web application on
 events — with FastAPI in front, FastStream behind, and SQLAlchemy Core under
 both.
 
+This directory is an application template. To create a new project from it in
+the monorepo, run `make standalone NAME=<project-name>` at the repository root
+rather than copying this directory by hand: the script rewrites the project
+identity, removes monorepo-only `[tool.uv.sources]`, and skips `.venv`, caches
+and `uv.lock`. The WPS rules in `.flake8` are copied into every new project
+along with the rest of the template.
+
 One business slice (`orders`) is implemented end to end so every moving part has
 a working example. Delete what you do not need; keep the wiring.
 
@@ -20,8 +27,9 @@ a working example. Delete what you do not need; keep the wiring.
   operator CLI, health probes for both processes.
 - **Tests** — unit, integration (real SQLite, in-memory broker) and contract
   tests inheriting from `yaddd.testing`.
-- **Tooling** — strict ty and pyright, Ruff, `yaddd-linter`, generated agent
-  rules via `yaddd-agents`, Makefile, Dockerfile, `.env.example`.
+- **Tooling** — strict ty and pyright, Ruff, WPS (via flake8, `.flake8`),
+  `yaddd-linter`, generated agent rules via `yaddd-agents`, Makefile,
+  Dockerfile, `.env.example`.
 
 ## Quick start
 
@@ -139,6 +147,15 @@ from the environment or a `.env` file with the `YADDD_` prefix — see
 `make check` runs generated agent rules, formatting, lint, architecture, strict
 types and tests; `make fmt` and `make test` are the focused commands.
 
+WPS (`wemake-python-styleguide`) is configured in `.flake8` at this project's
+root: an explicit `select` list of rules and `max-line-length = 120`, with no
+paths outside the project. `make lint` runs it via `uv run flake8 app tests`.
+The plugin is a dev-only `linting` dependency, so it never enters the runtime
+environment or the Docker image. When this template is copied into a new
+project, `.flake8` comes along and remains a normal local file you can extend
+or relax; the `yaddd` libraries in the monorepo have their own separate root
+`.flake8` and do not use this configuration.
+
 `make agents` regenerates `.agents/rules/base/`, `.agents/rules/extensions/`,
 `.yaddd/layers.json` and the managed block in `AGENTS.md`. Extension packs are
 discovered from the installed `yaddd-*` dependencies; project-specific rules
@@ -151,8 +168,16 @@ enforces `YDDD001`–`YDDD005`; the rules are selected explicitly in
 `pyproject.toml`.
 
 The rules and layer-specific guidance live in [`AGENTS.md`](AGENTS.md) and
-[`.agents/rules/`](.agents/rules/). Type-checker suppressions are configured
-centrally in `pyproject.toml`, never with inline pragmas.
+[`.agents/rules/`](.agents/rules/). AI agents should also read the strict
+code-generation skill in
+[`.agents/skills/wps/SKILL.md`](.agents/skills/wps/SKILL.md) (with the full
+enabled/retired code table in
+[`references/wps-codes.md`](.agents/skills/wps/references/wps-codes.md)) before
+writing or reviewing Python code; `.claude/skills/wps` symlinks to it for Claude Code
+auto-discovery, and `make standalone` carries both into every new project.
+`tests/integration/test_wps_skill.py` fails if `.flake8` and the skill's code
+table drift apart. Type-checker suppressions are configured centrally in
+`pyproject.toml`, never with inline pragmas.
 
 ## Docker
 

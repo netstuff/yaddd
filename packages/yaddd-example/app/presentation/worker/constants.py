@@ -3,10 +3,10 @@
 __all__ = [
     "PlaceOrderArg",
     "WorkerCliKey",
-    "WorkerSubcommand",
     "WorkerErrorMessages",
     "WorkerLogMessage",
     "WorkerPath",
+    "WorkerSubcommand",
     "WorkerTitle",
 ]
 

@@ -10,6 +10,7 @@ docs = []
 linting = [
     "ruff",
     "isort",
+    "wemake-python-styleguide>=1.0,<2",
 ]
 testing-extra = [
     "aiosqlite",

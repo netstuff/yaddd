@@ -16,7 +16,7 @@
     ".agents/rules/extensions/yaddd-pydantic/presentation.md": "6ef511dac7d3eb6b10dc451c3b0a58d8e7a27a662db5a9ab2ef6e5e0739323dc",
     ".agents/rules/extensions/yaddd-sqlalchemy/infrastructure.md": "1e397c3e803e558314a9bf5e68ccbc0645c653940e763d5d26db1a6795259aec",
     ".yaddd/layers.json": "826d1f2de94001cc94911970008e543d0c4fdfbd3734caad5a15fe2f20f3b1f9",
-    "AGENTS.md": "a9c7b2ec6d9827b67cf5c5c674da322506316bcdca5441b0bfef838a26fd4c81"
+    "AGENTS.md": "babf4d678455734a32f317f2a26ab5a22cd04a1e3cd79b4ce4ddca3d766b5b8c"
   },
   "packs": [
     {

@@ -89,7 +89,7 @@ class TestOrderReferenceSerialization(VoSerializationContract):
     @pytest.fixture
     def load(self) -> Callable[[Any], ValueObject[Any]]:
         adapter: TypeAdapter[PydanticVO[str]] = TypeAdapter(OrderReference)
-        return lambda raw: adapter.validate_python(raw)
+        return adapter.validate_python
 
     @pytest.fixture
     def sensitive_vo(self) -> ValueObject[Any]:

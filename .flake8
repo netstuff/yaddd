@@ -1,0 +1,26 @@
+# Explicit WPS rules for the yaddd libraries in this monorepo.
+# The application template keeps its own packages/yaddd-example/.flake8.
+#
+# An explicit `select` (rather than `select = WPS`) keeps new WPS rules from
+# silently breaking this gate on a plugin upgrade. Only codes still emitted by
+# wemake-python-styleguide 1.x are selected; rules moved to Ruff or retired in
+# WPS 1.x are intentionally omitted here.
+[flake8]
+select =
+    WPS116, WPS119, WPS121, WPS123,
+    WPS308, WPS314, WPS330, WPS344, WPS347, WPS357,
+    WPS402, WPS411, WPS418, WPS426, WPS427, WPS438, WPS448, WPS458, WPS463,
+    WPS500, WPS505, WPS515, WPS516, WPS523, WPS524, WPS533, WPS534,
+    WPS606, WPS608, WPS616
+max-line-length = 120
+exclude =
+    .git,
+    .venv,
+    .mypy_cache,
+    .pytest_cache,
+    .ruff_cache,
+    .ty,
+    dist,
+    build,
+    packages/yaddd-example,
+    skills

@@ -31,9 +31,10 @@ agents-check:  ## Fail when generated agent rules are stale
 	uv run yaddd-agents check
 
 .PHONY: lint
-lint:  ## Check formatting, lint rules and architecture
+lint:  ## Check formatting, lint rules, WPS and architecture
 	uv run ruff format --check app tests
 	uv run ruff check app tests
+	uv run flake8 app tests
 	yaddd-linter app tests
 
 .PHONY: types

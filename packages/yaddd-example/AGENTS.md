@@ -98,3 +98,10 @@ constraints and never relax core rules. On conflict, core wins.
 `.agents/rules/local/` and run `yaddd-agents sync`.
 
 <!-- yaddd-agents:end -->
+
+## Skills
+
+- `.agents/skills/wps/SKILL.md` — read before writing or reviewing Python code
+  under `app/` or `tests/`; encodes the strict WPS + Ruff code-generation rules
+  selected in `.flake8` and `pyproject.toml`. Also symlinked at
+  `.claude/skills/wps` for Claude Code auto-discovery.

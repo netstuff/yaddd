@@ -23,10 +23,11 @@ from app.domain.orders.value_objects import CardToken, Money, OrderReference
 
 
 __all__ = [
-    "MINIMUM_DISCOUNT_TOTAL",
     "DISCOUNT_RATE",
-    "ApplyDiscountAction",
+    "MINIMUM_DISCOUNT_TOTAL",
+    "NOTIFICATION_MINIMUM_TOTAL",
     "AmendOrderScenario",
+    "ApplyDiscountAction",
     "NotifyCustomerScenario",
     "OrderScenarioState",
     "PlaceOrderResult",
@@ -37,6 +38,7 @@ __all__ = [
 
 MINIMUM_DISCOUNT_TOTAL = 10000
 DISCOUNT_RATE = 0.9
+NOTIFICATION_MINIMUM_TOTAL = 100
 
 
 class OrderScenarioState(State):
@@ -188,7 +190,7 @@ class NotifyCustomerScenario(Scenario[OrderScenarioState]):
         """
         if self._order is None:
             return Skip()
-        if self._order.total.value < 100:
+        if self._order.total.value < NOTIFICATION_MINIMUM_TOTAL:
             return Skip()
         await self._notifier.send(
             event_type="OrderPlaced",

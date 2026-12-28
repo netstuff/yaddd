@@ -737,7 +737,13 @@ Use the root Makefile to copy the template out of the monorepo. The script:
 - rewrites `project.name`, `YADDD_APP_NAME`, the SQLite file, Docker image name,
   README references, and the package docstring;
 - removes monorepo-only `[tool.uv.sources]`;
-- ignores `.venv`, caches, build artifacts, and `uv.lock`.
+- ignores `.venv`, caches, build artifacts, and `uv.lock`;
+- copies the template's `.flake8` with its explicit WPS rules and the
+  `.agents/skills/wps/` strict code-generation skill (preserving the
+  `.claude/skills/wps` symlink).
+
+WPS rules for the `yaddd` libraries themselves live separately in the root
+`.flake8` and are run with `make lint`.
 
 ```bash
 make standalone NAME=acme-orders
